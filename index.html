@@ -154,7 +154,7 @@
 
   <!-- ==================== CUSTOM MODAL OVERLAY ==================== -->
   <div id="modal-overlay" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div id="modal-content" class="w-full max-w-md bg-slateDark border border-slateLight/50 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div id="modal-content" class="w-full max-w-md bg-slateDark border border-slateLight/50 rounded-2xl shadow-2xl overflow-hidden">
       <!-- Dynamic Modal Content -->
     </div>
   </div>
@@ -174,21 +174,29 @@
           <p class="text-xs text-zinc-400 mt-1">Crittografia E2EE ECDH P-256 • Zero-Storage Locale • RAM-Only</p>
         </div>
 
-        <!-- Firebase Config Warning Banner (shown if placeholders are still present) -->
-        <div id="firebase-config-warning" class="hidden mb-5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs leading-relaxed">
-          <div class="flex items-center gap-2 font-semibold text-amber-400 mb-1">
-            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
-            <span>Configurazione Firebase Richiesta</span>
+        <!-- Secure Context Warning Banner (Web Crypto API requires HTTPS or localhost) -->
+        <div id="crypto-warning-banner" class="hidden mb-4 p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/40 text-rose-200 text-xs leading-relaxed">
+          <div class="flex items-center gap-2 font-semibold text-rose-400 mb-1">
+            <i data-lucide="shield-off" class="w-4 h-4 shrink-0"></i>
+            <span>Contesto Sicuro (HTTPS) Richiesto</span>
           </div>
           <p>
-            Apri <code class="font-mono text-amber-300">index.html</code> e sostituisci i valori placeholder in <code class="font-mono text-amber-300">const firebaseConfig</code> (all'inizio dello script) con le chiavi del tuo progetto Firebase prima di pubblicare su Vercel/GitHub.
+            La Web Crypto API per la crittografia E2EE funziona solo su <strong>HTTPS</strong> (es. Vercel) o <code class="font-mono text-rose-300">localhost</code>, non aprendo il file direttamente da <code class="font-mono text-rose-300">file://</code>.
           </p>
+        </div>
+
+        <!-- Inline Auth Error Banner -->
+        <div id="auth-error-banner" class="hidden mb-4 p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/40 text-rose-200 text-xs leading-relaxed">
+          <div class="flex items-start gap-2">
+            <i data-lucide="alert-circle" class="w-4 h-4 text-rose-400 shrink-0 mt-0.5"></i>
+            <span id="auth-error-text"></span>
+          </div>
         </div>
 
         <!-- Tabs -->
         <div class="grid grid-cols-2 gap-1 p-1 bg-slateDark rounded-xl mb-6 border border-slateLight/30">
-          <button id="tab-login" class="py-2 text-sm font-medium rounded-lg bg-slateMid text-tealTech shadow transition">Accedi</button>
-          <button id="tab-register" class="py-2 text-sm font-medium rounded-lg text-zinc-400 hover:text-zinc-200 transition">Registrati</button>
+          <button id="tab-login" type="button" class="py-2 text-sm font-medium rounded-lg bg-slateMid text-tealTech shadow transition">Accedi</button>
+          <button id="tab-register" type="button" class="py-2 text-sm font-medium rounded-lg text-zinc-400 hover:text-zinc-200 transition">Registrati</button>
         </div>
 
         <!-- Login Form -->
@@ -206,11 +214,15 @@
             <div class="relative">
               <i data-lucide="lock" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-3.5"></i>
               <input id="login-password" type="password" required autocomplete="off" placeholder="••••••••••••"
-                class="w-full bg-slateDark border border-slateLight/40 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-tealTech transition" />
+                class="w-full bg-slateDark border border-slateLight/40 rounded-xl pl-10 pr-10 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-tealTech transition" />
+              <button type="button" data-toggle-pw="login-password" title="Mostra/Nascondi password"
+                class="toggle-pw-btn absolute right-3 top-3 text-zinc-500 hover:text-zinc-200 transition">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
             </div>
           </div>
           <button id="login-submit-btn" type="submit"
-            class="w-full py-3 rounded-xl bg-tealTech hover:bg-tealSoft text-void font-semibold text-sm transition shadow-lg shadow-tealTech/20 flex items-center justify-center gap-2">
+            class="w-full py-3 rounded-xl bg-tealTech hover:bg-tealSoft text-void font-semibold text-sm transition shadow-lg shadow-tealTech/20 flex items-center justify-center gap-2 disabled:opacity-60">
             <span>Sblocca Sessione Cifrata</span>
             <i data-lucide="arrow-right" class="w-4 h-4"></i>
           </button>
@@ -240,7 +252,11 @@
             <div class="relative">
               <i data-lucide="key-round" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-3.5"></i>
               <input id="reg-password" type="password" required autocomplete="off" minlength="8" placeholder="Minimo 8 caratteri"
-                class="w-full bg-slateDark border border-slateLight/40 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-tealTech transition" />
+                class="w-full bg-slateDark border border-slateLight/40 rounded-xl pl-10 pr-10 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-tealTech transition" />
+              <button type="button" data-toggle-pw="reg-password" title="Mostra/Nascondi password"
+                class="toggle-pw-btn absolute right-3 top-3 text-zinc-500 hover:text-zinc-200 transition">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
             </div>
             <!-- Password Strength Meter -->
             <div class="mt-2">
@@ -257,7 +273,7 @@
             </div>
           </div>
           <button id="reg-submit-btn" type="submit"
-            class="w-full py-3 rounded-xl bg-tealTech hover:bg-tealSoft text-void font-semibold text-sm transition shadow-lg shadow-tealTech/20 flex items-center justify-center gap-2">
+            class="w-full py-3 rounded-xl bg-tealTech hover:bg-tealSoft text-void font-semibold text-sm transition shadow-lg shadow-tealTech/20 flex items-center justify-center gap-2 disabled:opacity-60">
             <span>Genera Chiavi E2EE & Crea Account</span>
             <i data-lucide="cpu" class="w-4 h-4"></i>
           </button>
@@ -477,8 +493,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import {
-      getAuth,
-      setPersistence,
+      initializeAuth,
       inMemoryPersistence,
       createUserWithEmailAndPassword,
       signInWithEmailAndPassword,
@@ -499,55 +514,56 @@
       getDocs
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // ==================== 1. CONFIGURAZIONE FIREBASE (PER DEPLOY SU VERCEL / GITHUB) ====================
-    // Sostituisci i valori qui sotto con quelli della tua Console Firebase:
-    // Impostazioni Progetto -> Le tue app -> App Web -> firebaseConfig
+    // ==================== 1. CONFIGURAZIONE FIREBASE ====================
     const firebaseConfig = {
-
-  apiKey: "AIzaSyBybFjyBLdeTvZal7u3WiJOEICamq10NuU",
-
-  authDomain: "greenseachat.firebaseapp.com",
-
-  projectId: "greenseachat",
-
-  storageBucket: "greenseachat.firebasestorage.app",
-
-  messagingSenderId: "931379026005",
-
-  appId: "1:931379026005:web:6e55f81ee8bd937f7d5cdc"
-
-};
-
+      apiKey: "AIzaSyBybFjyBLdeTvZal7u3WiJOEICamq10NuU",
+      authDomain: "greenseachat.firebaseapp.com",
+      projectId: "greenseachat",
+      storageBucket: "greenseachat.firebasestorage.app",
+      messagingSenderId: "931379026005",
+      appId: "1:931379026005:web:6e55f81ee8bd937f7d5cdc"
+    };
 
     let app, auth, db;
     let firebaseReady = false;
 
-    function isPlaceholderConfig() {
-      return !firebaseConfig.apiKey || firebaseConfig.apiKey.includes("INSERISCI_");
+    function refreshIcons() {
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function hasWebCrypto() {
+      return !!(window.crypto && window.crypto.subtle);
+    }
+
+    function checkSecureContextUI() {
+      const warnEl = document.getElementById('crypto-warning-banner');
+      if (!hasWebCrypto()) {
+        warnEl.classList.remove('hidden');
+        return false;
+      }
+      warnEl.classList.add('hidden');
+      return true;
     }
 
     async function initFirebase() {
-      if (isPlaceholderConfig()) {
-        document.getElementById('firebase-config-warning').classList.remove('hidden');
-        lucide.createIcons();
-        return false;
-      }
+      refreshIcons();
+      checkSecureContextUI();
       try {
         app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
+        // ZERO-STORAGE REALE: initializeAuth con inMemoryPersistence non tocca mai localStorage/IndexedDB
+        auth = initializeAuth(app, { persistence: inMemoryPersistence });
         db = getFirestore(app);
-
-        // ZERO-STORAGE REALE: La sessione Firebase Auth vive SOLO in memoria RAM.
-        // Alla chiusura della scheda o al refresh, nessun token rimane sul dispositivo.
-        await setPersistence(auth, inMemoryPersistence);
         firebaseReady = true;
         return true;
       } catch (err) {
         console.error("Errore inizializzazione Firebase:", err);
-        showToast("Errore connessione sicura a Firebase. Verifica firebaseConfig.", "error");
+        showAuthError("Errore di connessione a Firebase. Verifica la connessione o la configurazione del progetto.");
         return false;
       }
     }
+
+    // Avvio immediato a livello top-level del modulo (evita la trappola di window 'load')
+    const firebaseInitPromise = initFirebase();
 
     // ==================== 2. STATO VOLATILE IN RAM (ZERO LOCAL STORAGE) ====================
     const state = {
@@ -598,7 +614,6 @@
       return bytes.buffer;
     }
 
-    // Deriva chiave AES-GCM 256-bit dalla password tramite PBKDF2 (100.000 iterazioni)
     async function deriveKeyFromPassword(password, saltBuf) {
       const keyMaterial = await crypto.subtle.importKey(
         'raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']
@@ -612,7 +627,6 @@
       );
     }
 
-    // Genera coppia di chiavi identità ECDH P-256
     async function generateIdentityKeys() {
       const keyPair = await crypto.subtle.generateKey(
         { name: 'ECDH', namedCurve: 'P-256' },
@@ -624,7 +638,6 @@
       return { publicKeyJwk, privateKeyJwk };
     }
 
-    // Cifra la chiave privata JWK con la password utente prima di salvarla su Firestore
     async function encryptPrivateKey(privateKeyJwk, password) {
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -641,7 +654,6 @@
       };
     }
 
-    // Decifra la chiave privata in RAM come CryptoKey non-estratta
     async function decryptPrivateKey(encryptedB64, saltB64, ivB64, password) {
       const salt = new Uint8Array(base64ToBuf(saltB64));
       const iv = new Uint8Array(base64ToBuf(ivB64));
@@ -660,10 +672,23 @@
       );
     }
 
-    // Deriva chiave condivisa AES-GCM 256-bit per chat 1-a-1
+    // Fix Race Condition: se l'utente peer non è ancora in cache, lo recupera da Firestore
     async function getSharedKey(peerUid) {
       if (state.sharedKeys.has(peerUid)) return state.sharedKeys.get(peerUid);
-      const peer = state.allUsers.get(peerUid);
+      let peer = state.allUsers.get(peerUid);
+
+      if (!peer) {
+        try {
+          const snap = await getDoc(doc(db, 'users', peerUid));
+          if (snap.exists()) {
+            peer = snap.data();
+            state.allUsers.set(peerUid, peer);
+          }
+        } catch (err) {
+          console.error("Errore fetch chiave pubblica peer:", err);
+        }
+      }
+
       if (!peer || !peer.publicKeyJwk || !state.privateKey) return null;
 
       const peerPubKey = await crypto.subtle.importKey(
@@ -683,7 +708,6 @@
       return sharedKey;
     }
 
-    // Cifra payload messaggio (AES-GCM 256)
     async function encryptPayload(sharedKey, plaintext) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const encrypted = await crypto.subtle.encrypt(
@@ -694,7 +718,6 @@
       return { ciphertext: bufToBase64(encrypted), iv: bufToBase64(iv) };
     }
 
-    // Decifra payload messaggio (AES-GCM 256)
     async function decryptPayload(sharedKey, ciphertextB64, ivB64) {
       try {
         const iv = new Uint8Array(base64ToBuf(ivB64));
@@ -709,7 +732,6 @@
       }
     }
 
-    // Calcola Codice di Sicurezza SHA-256 verificabile tra i due utenti
     async function computeSafetyNumber(jwkA, jwkB) {
       const pair = [JSON.stringify(jwkA), JSON.stringify(jwkB)].sort().join('|');
       const hashBuf = await crypto.subtle.digest('SHA-256', enc.encode(pair));
@@ -717,7 +739,7 @@
       return hex.match(/.{1,4}/g).slice(0, 12).join(' ');
     }
 
-    // ==================== 4. UI HELPERS: TOASTS & MODALS ====================
+    // ==================== 4. UI HELPERS: TOASTS, ERROR BANNER & MODALS ====================
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
       const colors = {
@@ -734,7 +756,43 @@
         el.style.opacity = '0';
         el.style.transform = 'translateY(-6px)';
         setTimeout(() => el.remove(), 300);
-      }, 3400);
+      }, 3600);
+    }
+
+    function showAuthError(msg) {
+      const banner = document.getElementById('auth-error-banner');
+      document.getElementById('auth-error-text').textContent = msg;
+      banner.classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function clearAuthError() {
+      document.getElementById('auth-error-banner').classList.add('hidden');
+      document.getElementById('auth-error-text').textContent = '';
+    }
+
+    function mapFirebaseError(err) {
+      const code = err?.code || '';
+      switch (code) {
+        case 'auth/operation-not-allowed':
+          return "Metodo Email/Password non abilitato su Firebase Authentication. Attivalo nella Console Firebase.";
+        case 'auth/unauthorized-domain':
+          return "Dominio non autorizzato su Firebase Authentication. Aggiungilo in Authentication → Impostazioni → Domini autorizzati.";
+        case 'permission-denied':
+          return "Permessi Firestore negati: aggiorna le Regole di Sicurezza su Firestore Database.";
+        case 'auth/email-already-in-use':
+          return "Questa email è già registrata. Prova ad accedere oppure usa un'altra email.";
+        case 'auth/invalid-credential':
+        case 'auth/wrong-password':
+        case 'auth/user-not-found':
+          return "Email o password errati. Controlla le credenziali e riprova.";
+        case 'auth/weak-password':
+          return "La password è troppo debole. Usa almeno 8 caratteri.";
+        case 'auth/invalid-email':
+          return "Formato email non valido.";
+        default:
+          return err?.message || "Errore imprevisto durante l'operazione.";
+      }
     }
 
     function openModal(html) {
@@ -743,7 +801,7 @@
       content.innerHTML = html;
       overlay.classList.remove('hidden');
       overlay.classList.add('flex');
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function closeModal() {
@@ -756,6 +814,20 @@
       if (e.target.id === 'modal-overlay') closeModal();
     });
 
+    // Toggle visibilità password
+    document.querySelectorAll('.toggle-pw-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.togglePw);
+        if (!input) return;
+        const isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
+        btn.innerHTML = isPassword
+          ? `<i data-lucide="eye-off" class="w-4 h-4"></i>`
+          : `<i data-lucide="eye" class="w-4 h-4"></i>`;
+        refreshIcons();
+      });
+    });
+
     // ==================== 5. AUTENTICAZIONE FIREBASE (EMAIL/PASSWORD + E2EE) ====================
     const tabLogin = document.getElementById('tab-login');
     const tabRegister = document.getElementById('tab-register');
@@ -763,6 +835,7 @@
     const registerForm = document.getElementById('register-form');
 
     tabLogin.addEventListener('click', () => {
+      clearAuthError();
       tabLogin.className = "py-2 text-sm font-medium rounded-lg bg-slateMid text-tealTech shadow transition";
       tabRegister.className = "py-2 text-sm font-medium rounded-lg text-zinc-400 hover:text-zinc-200 transition";
       loginForm.classList.remove('hidden');
@@ -770,6 +843,7 @@
     });
 
     tabRegister.addEventListener('click', () => {
+      clearAuthError();
       tabRegister.className = "py-2 text-sm font-medium rounded-lg bg-slateMid text-tealTech shadow transition";
       tabLogin.className = "py-2 text-sm font-medium rounded-lg text-zinc-400 hover:text-zinc-200 transition";
       registerForm.classList.remove('hidden');
@@ -794,83 +868,108 @@
       document.getElementById('pw-strength-text').textContent = labels[score];
     });
 
-    // REGISTRAZIONE
+    // REGISTRAZIONE CON ROLLBACK AUTOMATICO
     registerForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!firebaseReady) return showToast("Inserisci prima le chiavi Firebase in firebaseConfig.", "warn");
+      clearAuthError();
+
+      if (!checkSecureContextUI()) {
+        return showAuthError("Impossibile generare chiavi E2EE: apri l'app su HTTPS (Vercel) o localhost.");
+      }
+
+      await firebaseInitPromise;
+      if (!firebaseReady) {
+        return showAuthError("Firebase non è pronto. Ricarica la pagina e riprova.");
+      }
 
       const email = document.getElementById('reg-email').value.trim().toLowerCase();
       const username = document.getElementById('reg-username').value.trim();
       const usernameLower = username.toLowerCase();
       const password = document.getElementById('reg-password').value;
 
-      if (password.length < 8) return showToast("La password deve avere almeno 8 caratteri.", "error");
+      if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+        return showAuthError("Username non valido: usa da 3 a 20 caratteri (lettere, numeri, underscore).");
+      }
+      if (password.length < 8) {
+        return showAuthError("La password deve avere almeno 8 caratteri.");
+      }
 
       const btn = document.getElementById('reg-submit-btn');
       btn.disabled = true;
-      btn.innerHTML = `<span class="animate-pulse">Creazione account & chiavi ECDH...</span>`;
+      btn.innerHTML = `<span class="animate-pulse">Generazione chiavi E2EE & creazione account...</span>`;
 
       try {
-        // 1. Crea utente su Firebase Auth
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
-        const uid = cred.user.uid;
-
-        // 2. Verifica unicità username su Firestore
-        const qUser = query(collection(db, 'users'), where('usernameLower', '==', usernameLower));
-        const existingSnap = await getDocs(qUser);
-        if (!existingSnap.empty) {
-          await deleteUser(cred.user);
-          showToast("Questo @username è già in uso. Scegline un altro.", "error");
-          return;
-        }
-
-        // 3. Genera chiavi ECDH P-256 e cifra la chiave privata con la password
+        // 1. Genera chiavi ECDH P-256 e cifra la chiave privata PRIMA di creare l'utente Auth
         const { publicKeyJwk, privateKeyJwk } = await generateIdentityKeys();
         const encPriv = await encryptPrivateKey(privateKeyJwk, password);
 
-        const userDoc = {
-          uid,
-          username,
-          usernameLower,
-          email,
-          publicKeyJwk,
-          encryptedPrivateKey: encPriv.encryptedPrivateKey,
-          salt: encPriv.salt,
-          iv: encPriv.iv,
-          online: true,
-          lastSeen: Date.now(),
-          blockedUsers: [],
-          privacySettings: { ...state.privacySettings },
-          createdAt: Date.now()
-        };
+        // 2. Crea utente su Firebase Auth
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        const uid = cred.user.uid;
 
-        // 4. Salva su Firestore: users/{uid}
-        await setDoc(doc(db, 'users', uid), userDoc);
+        // 3. Controllo unicità username + scrittura Firestore con rollback garantito in caso di errore
+        try {
+          const qUser = query(collection(db, 'users'), where('usernameLower', '==', usernameLower));
+          const existingSnap = await getDocs(qUser);
+          if (!existingSnap.empty) {
+            throw { customMessage: "Questo @username è già in uso. Scegline un altro." };
+          }
 
-        // 5. Decifra la chiave privata in RAM
-        state.privateKey = await decryptPrivateKey(encPriv.encryptedPrivateKey, encPriv.salt, encPriv.iv, password);
-        state.currentUser = userDoc;
-        state.privacySettings = { ...userDoc.privacySettings };
+          const userDoc = {
+            uid,
+            username,
+            usernameLower,
+            email,
+            publicKeyJwk,
+            encryptedPrivateKey: encPriv.encryptedPrivateKey,
+            salt: encPriv.salt,
+            iv: encPriv.iv,
+            online: true,
+            lastSeen: Date.now(),
+            blockedUsers: [],
+            privacySettings: { ...state.privacySettings },
+            createdAt: Date.now()
+          };
 
-        showToast("Account creato e chiavi E2EE generate in RAM!", "success");
-        enterWorkspace();
+          await setDoc(doc(db, 'users', uid), userDoc);
+
+          // 4. Decifra la chiave privata in RAM
+          state.privateKey = await decryptPrivateKey(encPriv.encryptedPrivateKey, encPriv.salt, encPriv.iv, password);
+          state.currentUser = userDoc;
+          state.privacySettings = { ...userDoc.privacySettings };
+
+          showToast("Account creato e chiavi E2EE generate in RAM!", "success");
+          enterWorkspace();
+        } catch (innerErr) {
+          // Rollback: rimuovi l'account Auth appena creato per non lasciare profili orfani
+          await deleteUser(cred.user).catch(() => {});
+          throw innerErr;
+        }
       } catch (err) {
-        console.error(err);
-        const msg = err.code === 'auth/email-already-in-use'
-          ? "Questa email è già registrata."
-          : "Errore registrazione: " + (err.message || err.code);
+        console.error("Errore registrazione:", err);
+        const msg = err?.customMessage || mapFirebaseError(err);
+        showAuthError(msg);
         showToast(msg, "error");
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<span>Genera Chiavi E2EE & Crea Account</span><i data-lucide="cpu" class="w-4 h-4"></i>`;
-        lucide.createIcons();
+        refreshIcons();
       }
     });
 
     // LOGIN
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!firebaseReady) return showToast("Inserisci prima le chiavi Firebase in firebaseConfig.", "warn");
+      clearAuthError();
+
+      if (!checkSecureContextUI()) {
+        return showAuthError("Impossibile decifrare le chiavi E2EE: apri l'app su HTTPS (Vercel) o localhost.");
+      }
+
+      await firebaseInitPromise;
+      if (!firebaseReady) {
+        return showAuthError("Firebase non è pronto. Ricarica la pagina e riprova.");
+      }
 
       const email = document.getElementById('login-email').value.trim().toLowerCase();
       const password = document.getElementById('login-password').value;
@@ -885,9 +984,8 @@
 
         const userSnap = await getDoc(doc(db, 'users', uid));
         if (!userSnap.exists()) {
-          showToast("Profilo crittografico non trovato su Firestore.", "error");
-          await signOut(auth);
-          return;
+          await signOut(auth).catch(() => {});
+          throw { customMessage: "Profilo crittografico non trovato su Firestore." };
         }
 
         const userData = userSnap.data();
@@ -903,18 +1001,20 @@
         state.privacySettings = { ...state.privacySettings, ...(userData.privacySettings || {}) };
 
         if (!state.privacySettings.hideOnlineStatus) {
-          await updateDoc(doc(db, 'users', uid), { online: true, lastSeen: Date.now() });
+          await updateDoc(doc(db, 'users', uid), { online: true, lastSeen: Date.now() }).catch(() => {});
         }
 
         showToast(`Bentornato @${userData.username}`, "success");
         enterWorkspace();
       } catch (err) {
-        console.error(err);
-        showToast("Credenziali errate o impossibile decifrare la chiave privata.", "error");
+        console.error("Errore login:", err);
+        const msg = err?.customMessage || mapFirebaseError(err);
+        showAuthError(msg);
+        showToast(msg, "error");
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<span>Sblocca Sessione Cifrata</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
-        lucide.createIcons();
+        refreshIcons();
       }
     });
 
@@ -929,7 +1029,7 @@
       startRealtimeListeners();
       startEphemeralSweeper();
       resetInactivityTimer();
-      lucide.createIcons();
+      refreshIcons();
     }
 
     function startRealtimeListeners() {
@@ -955,13 +1055,11 @@
           const c = { id: d.id, ...d.data() };
           state.chats.set(c.id, c);
           activeIds.add(c.id);
-          // Avvia listener messaggi per ogni chat
           if (!state.messageUnsubs.has(c.id)) {
             subscribeToChatMessages(c);
           }
         });
 
-        // Rimuovi chat eliminate
         for (const oldId of Array.from(state.chats.keys())) {
           if (!activeIds.has(oldId)) {
             state.chats.delete(oldId);
@@ -1018,7 +1116,7 @@
 
         renderChatList();
         if (state.activeChatId === chat.id) {
-          renderMessages();
+          renderMessages(false);
           markMessagesAsRead(chat.id);
         }
       }, (err) => console.error("Messages snapshot error:", err));
@@ -1159,6 +1257,10 @@
       state.activeChatId = chatId;
       state.replyTo = null;
       state.editingMsg = null;
+      state.inChatSearchQuery = '';
+      document.getElementById('in-chat-search-input').value = '';
+      document.getElementById('in-chat-search-count').textContent = '';
+      document.getElementById('in-chat-search-bar').classList.add('hidden');
       updateReplyEditBar();
 
       document.getElementById('no-chat-selected').classList.add('hidden');
@@ -1172,7 +1274,7 @@
 
       updateChatHeader();
       renderChatList();
-      renderMessages();
+      renderMessages(true);
       markMessagesAsRead(chatId);
     }
 
@@ -1215,8 +1317,9 @@
       document.getElementById('message-form').classList.toggle('hidden', isBlocked);
     }
 
-    function renderMessages() {
+    function renderMessages(forceScroll = false) {
       const feed = document.getElementById('messages-feed');
+      const isNearBottom = (feed.scrollHeight - feed.scrollTop - feed.clientHeight) < 120;
       const allMsgs = state.messages.get(state.activeChatId) || [];
       const q = state.inChatSearchQuery.trim().toLowerCase();
 
@@ -1313,8 +1416,10 @@
         `;
       }).join('');
 
-      lucide.createIcons();
-      feed.scrollTop = feed.scrollHeight;
+      refreshIcons();
+      if (forceScroll || isNearBottom) {
+        feed.scrollTop = feed.scrollHeight;
+      }
     }
 
     // ==================== 9. INVIO, RISPOSTA, MODIFICA, REAZIONI, MEDIA CIFRATI ====================
@@ -1328,7 +1433,6 @@
       }
     });
 
-    // Indicatore "sta scrivendo..." (booleano su chats/{chatId})
     msgInput.addEventListener('input', () => {
       if (!state.activeChatId) return;
       const myUid = state.currentUser.uid;
@@ -1361,7 +1465,6 @@
       const chat = state.chats.get(state.activeChatId);
       if (!chat) return;
 
-      // Controllo limite dimensione Firestore (1MB per documento)
       if (payload.length > 700000) {
         showToast("File troppo grande per il trasferimento E2EE diretto (max ~500KB).", "warn");
         return;
@@ -1409,6 +1512,9 @@
         updatedAt: Date.now(),
         [`typing.${state.currentUser.uid}`]: false
       });
+
+      const feed = document.getElementById('messages-feed');
+      feed.scrollTop = feed.scrollHeight;
     }
 
     async function markMessagesAsRead(chatId) {
@@ -1511,7 +1617,7 @@
       updateReplyEditBar();
     });
 
-    // Immagine Cifrata E2EE (compressione client-side per rispettare il limite Firestore)
+    // Immagine Cifrata E2EE
     document.getElementById('btn-attach').addEventListener('click', () => document.getElementById('file-input').click());
     document.getElementById('file-input').addEventListener('change', (e) => {
       const file = e.target.files[0];
@@ -1539,7 +1645,7 @@
       e.target.value = '';
     });
 
-    // Nota Vocale Cifrata E2EE
+    // Nota Vocale Cifrata E2EE (Fix MIME type per iOS/Safari)
     const btnVoice = document.getElementById('btn-voice');
     btnVoice.addEventListener('click', async () => {
       if (state.isRecording) {
@@ -1555,7 +1661,8 @@
         state.mediaRecorder.ondataavailable = (e) => state.audioChunks.push(e.data);
         state.mediaRecorder.onstop = async () => {
           stream.getTracks().forEach(t => t.stop());
-          const blob = new Blob(state.audioChunks, { type: 'audio/webm' });
+          const mimeType = state.mediaRecorder.mimeType || 'audio/webm';
+          const blob = new Blob(state.audioChunks, { type: mimeType });
           const reader = new FileReader();
           reader.onloadend = async () => {
             await sendEncryptedMessage(reader.result, 'audio');
@@ -1624,7 +1731,7 @@
             }
           }
         }
-        if (needsRender && state.activeChatId) renderMessages();
+        if (needsRender && state.activeChatId) renderMessages(false);
       }, 2000);
     }
 
@@ -1637,11 +1744,11 @@
       document.getElementById('in-chat-search-input').value = '';
       document.getElementById('in-chat-search-count').textContent = '';
       document.getElementById('in-chat-search-bar').classList.add('hidden');
-      renderMessages();
+      renderMessages(false);
     });
     document.getElementById('in-chat-search-input').addEventListener('input', (e) => {
       state.inChatSearchQuery = e.target.value;
-      renderMessages();
+      renderMessages(false);
     });
 
     // ==================== 11. INFO CHAT & CODICE DI SICUREZZA SHA-256 ====================
@@ -1876,6 +1983,9 @@
       state.unsubscribers = [];
       state.messageUnsubs.forEach(u => u());
       state.messageUnsubs.clear();
+
+      clearTimeout(state.typingTimeout);
+      clearTimeout(state.inactivityTimer);
       clearInterval(state.ephemeralInterval);
 
       if (auth && auth.currentUser) {
@@ -1889,11 +1999,17 @@
       state.messages.clear();
       state.sharedKeys.clear();
       state.activeChatId = null;
+      state.replyTo = null;
+      state.editingMsg = null;
+      state.stealthPin = '';
+      state.inChatSearchQuery = '';
 
+      document.getElementById('stealth-pin-hint').classList.add('hidden');
       document.getElementById('main-workspace').classList.add('hidden');
       document.getElementById('auth-screen').classList.remove('hidden');
       document.getElementById('login-form').reset();
       document.getElementById('register-form').reset();
+      clearAuthError();
       showToast(msg, "info");
     }
 
@@ -1964,9 +2080,15 @@
           document.getElementById('stealth-overlay').classList.remove('flex');
           return;
         }
+        const safe = calcExpr.replace(/[^0-9+\-*/().]/g, '');
+        if (!safe) return;
         try {
-          const safe = calcExpr.replace(/[^0-9+\-*/().]/g, '');
           const res = Function('"use strict";return (' + safe + ')')();
+          if (typeof res !== 'number' || !Number.isFinite(res)) {
+            disp.textContent = 'Error';
+            calcExpr = '';
+            return;
+          }
           hist.textContent = calcExpr + ' =';
           calcExpr = String(res);
           disp.textContent = calcExpr;
@@ -1988,7 +2110,7 @@
     }
     ['mousemove', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, resetInactivityTimer));
 
-    // ==================== 14. UTILS & AVVIO ====================
+    // ==================== 14. UTILS ====================
     function escapeHtml(str) {
       return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
@@ -1998,11 +2120,6 @@
       const d = new Date(ts);
       return d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
     }
-
-    window.addEventListener('load', async () => {
-      lucide.createIcons();
-      await initFirebase();
-    });
   </script>
 </body>
 </html>
