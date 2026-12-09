@@ -1,0 +1,2009 @@
+```html
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AetherChat — Messaggistica E2EE Zero-Trace</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            void: '#09090b',
+            obsidian: '#0e1114',
+            slateDark: '#181c20',
+            slateMid: '#232931',
+            slateLight: '#323a45',
+            tealTech: '#00d2be',
+            tealMid: '#14b8a6',
+            tealSoft: '#2dd4bf',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #232931; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #323a45; }
+
+    /* Privacy Blur when window loses focus */
+    .privacy-blurred #app-root {
+      filter: blur(18px) brightness(0.4);
+      pointer-events: none;
+      transition: filter 0.15s ease;
+    }
+
+    /* Anti-select mode */
+    .no-select-mode {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Message Bubble Animations */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .msg-animate {
+      animation: fadeSlideUp 0.18s ease-out forwards;
+    }
+
+    /* Subtle Tech Grid Background for Chat Area */
+    .chat-bg {
+      background-color: #09090b;
+      background-image: radial-gradient(rgba(0, 210, 190, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* Pulse indicator */
+    @keyframes pulseTeal {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(0, 210, 190, 0.5); }
+      50% { box-shadow: 0 0 0 6px rgba(0, 210, 190, 0); }
+    }
+    .pulse-teal { animation: pulseTeal 2s infinite; }
+  </style>
+</head>
+<body class="bg-void text-zinc-100 antialiased selection:bg-tealTech/30 selection:text-tealSoft">
+
+  <!-- ==================== PRIVACY BLUR OVERLAY ==================== -->
+  <div id="privacy-blur-overlay" class="fixed inset-0 z-[90] hidden items-center justify-center bg-void/70 backdrop-blur-md">
+    <div class="flex flex-col items-center gap-3 p-6 rounded-2xl bg-slateDark/90 border border-slateLight/40 shadow-2xl">
+      <div class="w-12 h-12 rounded-xl bg-tealTech/10 border border-tealTech/30 flex items-center justify-center text-tealTech">
+        <i data-lucide="shield-alert" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-lg font-semibold tracking-tight">Schermo Protetto</h3>
+      <p class="text-xs text-zinc-400 text-center max-w-xs">La finestra ha perso il focus. Clicca qui per riprendere la sessione cifrata.</p>
+    </div>
+  </div>
+
+  <!-- ==================== STEALTH / CAMOUFLAGE MODE (CALCULATOR) ==================== -->
+  <div id="stealth-overlay" class="fixed inset-0 z-[100] hidden bg-[#111317] flex-col items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-[#1a1d24] rounded-3xl p-5 shadow-2xl border border-zinc-800">
+      <div class="flex items-center justify-between mb-4">
+        <span class="text-xs font-mono text-zinc-500">CalcPro v2.4</span>
+        <button id="stealth-unlock-btn" class="text-[11px] text-zinc-500 hover:text-zinc-300 px-2 py-1 rounded-lg transition" title="Ripristina AetherChat (o premi ESC)">
+          ESC per uscire
+        </button>
+      </div>
+      <div class="bg-[#0e1014] rounded-2xl p-4 mb-4 text-right border border-zinc-800/80">
+        <div id="calc-history" class="text-xs text-zinc-500 h-4 font-mono overflow-hidden"></div>
+        <div id="calc-display" class="text-3xl font-mono text-zinc-100 font-semibold truncate mt-1">0</div>
+      </div>
+      <div class="grid grid-cols-4 gap-2.5 font-mono text-lg">
+        <button onclick="calcInput('C')" class="p-3.5 rounded-2xl bg-zinc-800/80 hover:bg-zinc-700 text-rose-400 font-medium">C</button>
+        <button onclick="calcInput('(')" class="p-3.5 rounded-2xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300">(</button>
+        <button onclick="calcInput(')')" class="p-3.5 rounded-2xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300">)</button>
+        <button onclick="calcInput('/')" class="p-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-tealSoft">÷</button>
+
+        <button onclick="calcInput('7')" class="p-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100">7</button>
+        <button onclick="calcInput('8')" class="p-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100">8</button>
+        <button onclick="calcInput('9')" class="p-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100">9</button>
+        <button onclick="calcInput('*')" class="p-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-tealSoft">×</button>
+
+        <button onclick="calcInput('4')" class="p-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100">4</button>
+        <button onclick="calcInput('5')" class="p-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100">5</button>
+        <button onclick="calcInput('6')" class="p-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100">6</button>
+        <button onclick="calcInput('-')" class="p-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-tealSoft">−</button>
+
+        <button onclick="calcInput('1')" class="p-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100">1</button>
+        <button onclick="calcInput('2')" class="p-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100">2</button>
+        <button onclick="calcInput('3')" class="p-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100">3</button>
+        <button onclick="calcInput('+')" class="p-3.5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 text-tealSoft">+</button>
+
+        <button onclick="calcInput('0')" class="col-span-2 p-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100">0</button>
+        <button onclick="calcInput('.')" class="p-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-100">.</button>
+        <button onclick="calcInput('=')" class="p-3.5 rounded-2xl bg-tealMid hover:bg-tealTech text-void font-bold">=</button>
+      </div>
+      <div id="stealth-pin-hint" class="mt-4 text-center text-[11px] text-zinc-500 hidden">
+        Inserisci il PIN sulla calcolatrice e premi <span class="text-tealSoft font-mono">=</span> per sbloccare
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[110] flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+  <!-- ==================== CUSTOM MODAL OVERLAY ==================== -->
+  <div id="modal-overlay" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div id="modal-content" class="w-full max-w-md bg-slateDark border border-slateLight/50 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <!-- Dynamic Modal Content -->
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP ROOT ==================== -->
+  <div id="app-root" class="h-full w-full flex flex-col">
+
+    <!-- ==================== AUTH SCREEN ==================== -->
+    <div id="auth-screen" class="h-full w-full flex items-center justify-center p-4 overflow-y-auto chat-bg">
+      <div class="w-full max-w-md bg-obsidian/95 border border-slateLight/40 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
+        <!-- Brand Header -->
+        <div class="flex flex-col items-center text-center mb-6">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-tealTech/20 to-tealMid/5 border border-tealTech/40 flex items-center justify-center mb-3 shadow-lg shadow-tealTech/10">
+            <i data-lucide="shield-check" class="w-7 h-7 text-tealTech"></i>
+          </div>
+          <h1 class="text-2xl font-bold tracking-tight text-white">Aether<span class="text-tealTech">Chat</span></h1>
+          <p class="text-xs text-zinc-400 mt-1">Crittografia E2EE ECDH P-256 • Zero-Storage Locale • RAM-Only</p>
+        </div>
+
+        <!-- Firebase Config Warning Banner (shown if placeholders are still present) -->
+        <div id="firebase-config-warning" class="hidden mb-5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs leading-relaxed">
+          <div class="flex items-center gap-2 font-semibold text-amber-400 mb-1">
+            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+            <span>Configurazione Firebase Richiesta</span>
+          </div>
+          <p>
+            Apri <code class="font-mono text-amber-300">index.html</code> e sostituisci i valori placeholder in <code class="font-mono text-amber-300">const firebaseConfig</code> (all'inizio dello script) con le chiavi del tuo progetto Firebase prima di pubblicare su Vercel/GitHub.
+          </p>
+        </div>
+
+        <!-- Tabs -->
+        <div class="grid grid-cols-2 gap-1 p-1 bg-slateDark rounded-xl mb-6 border border-slateLight/30">
+          <button id="tab-login" class="py-2 text-sm font-medium rounded-lg bg-slateMid text-tealTech shadow transition">Accedi</button>
+          <button id="tab-register" class="py-2 text-sm font-medium rounded-lg text-zinc-400 hover:text-zinc-200 transition">Registrati</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Email</label>
+            <div class="relative">
+              <i data-lucide="mail" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-3.5"></i>
+              <input id="login-email" type="email" required autocomplete="off" placeholder="es. neo@aether.io"
+                class="w-full bg-slateDark border border-slateLight/40 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-tealTech transition" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Password</label>
+            <div class="relative">
+              <i data-lucide="lock" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-3.5"></i>
+              <input id="login-password" type="password" required autocomplete="off" placeholder="••••••••••••"
+                class="w-full bg-slateDark border border-slateLight/40 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-tealTech transition" />
+            </div>
+          </div>
+          <button id="login-submit-btn" type="submit"
+            class="w-full py-3 rounded-xl bg-tealTech hover:bg-tealSoft text-void font-semibold text-sm transition shadow-lg shadow-tealTech/20 flex items-center justify-center gap-2">
+            <span>Sblocca Sessione Cifrata</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" class="space-y-4 hidden">
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Email</label>
+            <div class="relative">
+              <i data-lucide="mail" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-3.5"></i>
+              <input id="reg-email" type="email" required autocomplete="off" placeholder="nome@dominio.it"
+                class="w-full bg-slateDark border border-slateLight/40 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-tealTech transition" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Username Univoco</label>
+            <div class="relative">
+              <i data-lucide="at-sign" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-3.5"></i>
+              <input id="reg-username" type="text" required autocomplete="off" pattern="[a-zA-Z0-9_]{3,20}" placeholder="es. ghost_protocol"
+                class="w-full bg-slateDark border border-slateLight/40 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-tealTech transition" />
+            </div>
+            <p class="text-[11px] text-zinc-500 mt-1">3-20 caratteri: lettere, numeri e underscore.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-400 mb-1.5">Password (cifra la tua chiave privata)</label>
+            <div class="relative">
+              <i data-lucide="key-round" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-3.5"></i>
+              <input id="reg-password" type="password" required autocomplete="off" minlength="8" placeholder="Minimo 8 caratteri"
+                class="w-full bg-slateDark border border-slateLight/40 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-tealTech transition" />
+            </div>
+            <!-- Password Strength Meter -->
+            <div class="mt-2">
+              <div class="h-1.5 w-full bg-slateMid rounded-full overflow-hidden flex gap-1">
+                <div id="pw-bar-1" class="h-full w-1/4 bg-slateLight transition-all duration-300"></div>
+                <div id="pw-bar-2" class="h-full w-1/4 bg-slateLight transition-all duration-300"></div>
+                <div id="pw-bar-3" class="h-full w-1/4 bg-slateLight transition-all duration-300"></div>
+                <div id="pw-bar-4" class="h-full w-1/4 bg-slateLight transition-all duration-300"></div>
+              </div>
+              <div class="flex justify-between items-center mt-1">
+                <span id="pw-strength-text" class="text-[11px] text-zinc-500">Sicurezza password</span>
+                <span class="text-[10px] font-mono text-tealSoft/80">PBKDF2 + AES-GCM 256</span>
+              </div>
+            </div>
+          </div>
+          <button id="reg-submit-btn" type="submit"
+            class="w-full py-3 rounded-xl bg-tealTech hover:bg-tealSoft text-void font-semibold text-sm transition shadow-lg shadow-tealTech/20 flex items-center justify-center gap-2">
+            <span>Genera Chiavi E2EE & Crea Account</span>
+            <i data-lucide="cpu" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <!-- Security Footnote -->
+        <div class="mt-6 pt-4 border-t border-slateLight/30 flex items-start gap-2.5 text-[11px] text-zinc-400">
+          <i data-lucide="eye-off" class="w-4 h-4 text-tealTech shrink-0 mt-0.5"></i>
+          <p>Nessun messaggio o chiave in chiaro viene mai salvato sul dispositivo (zero localStorage/IndexedDB). Tutto vive solo in memoria RAM.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MAIN CHAT WORKSPACE ==================== -->
+    <div id="main-workspace" class="hidden h-full w-full flex overflow-hidden">
+
+      <!-- LEFT SIDEBAR: CHAT LIST & CONTROLS -->
+      <aside id="sidebar-panel" class="w-full md:w-80 lg:w-96 bg-obsidian border-r border-slateLight/30 flex flex-col h-full shrink-0">
+        <!-- Sidebar Top Header -->
+        <div class="p-4 border-b border-slateLight/30 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="my-avatar" class="w-10 h-10 rounded-xl bg-gradient-to-br from-tealTech/30 to-slateMid border border-tealTech/40 flex items-center justify-center font-mono font-bold text-tealTech shrink-0">
+              ?
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h2 id="my-username-display" class="font-semibold text-sm text-white truncate">@utente</h2>
+                <span class="w-2 h-2 rounded-full bg-tealTech pulse-teal shrink-0" title="Connesso E2EE"></span>
+              </div>
+              <p class="text-[11px] text-zinc-400 font-mono truncate">E2EE Attivo • RAM-Only</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1">
+            <!-- Stealth Mode Quick Trigger -->
+            <button id="btn-stealth" title="Modalità Camuffamento (ESC)"
+              class="p-2 rounded-xl text-zinc-400 hover:text-tealTech hover:bg-slateMid transition">
+              <i data-lucide="eye-off" class="w-4 h-4"></i>
+            </button>
+            <!-- Panic Wipe Quick Trigger -->
+            <button id="btn-panic-quick" title="Panic Wipe — Cancella Tutto"
+              class="p-2 rounded-xl text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition">
+              <i data-lucide="flame" class="w-4 h-4"></i>
+            </button>
+            <!-- Settings -->
+            <button id="btn-settings" title="Impostazioni & Privacy"
+              class="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-slateMid transition">
+              <i data-lucide="settings" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search Users / New Chat -->
+        <div class="p-3 border-b border-slateLight/20">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-3"></i>
+            <input id="user-search-input" type="text" autocomplete="off" placeholder="Cerca @username per nuova chat..."
+              class="w-full bg-slateDark border border-slateLight/30 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-tealTech transition" />
+          </div>
+          <!-- Search Results Dropdown -->
+          <div id="user-search-results" class="hidden mt-2 bg-slateDark border border-slateLight/40 rounded-xl overflow-hidden max-h-56 overflow-y-auto divide-y divide-slateLight/20"></div>
+        </div>
+
+        <!-- Active Chats List -->
+        <div id="chat-list" class="flex-1 overflow-y-auto p-2 space-y-1">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Sidebar Bottom Security Bar -->
+        <div class="p-3 border-t border-slateLight/30 bg-void/50 flex items-center justify-between text-[11px] text-zinc-500">
+          <div class="flex items-center gap-1.5 font-mono">
+            <i data-lucide="lock" class="w-3.5 h-3.5 text-tealTech"></i>
+            <span>AES-GCM 256</span>
+          </div>
+          <button id="btn-logout" class="text-zinc-400 hover:text-rose-400 flex items-center gap-1 transition">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Esci & Pulisci RAM</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- CENTER AREA: ACTIVE CONVERSATION -->
+      <main id="chat-panel" class="hidden md:flex flex-1 flex-col h-full bg-void relative min-w-0">
+
+        <!-- Empty State (No Chat Selected) -->
+        <div id="no-chat-selected" class="flex-1 flex flex-col items-center justify-center p-8 text-center chat-bg">
+          <div class="w-20 h-20 rounded-3xl bg-slateDark/80 border border-tealTech/30 flex items-center justify-center mb-5 shadow-2xl shadow-tealTech/10">
+            <i data-lucide="shield-check" class="w-10 h-10 text-tealTech"></i>
+          </div>
+          <h2 class="text-xl font-bold text-white mb-2">Comunicazioni Zero-Trace</h2>
+          <p class="text-sm text-zinc-400 max-w-md leading-relaxed">
+            Cerca uno <span class="text-tealSoft font-mono">@username</span> nella barra a sinistra per avviare una conversazione cifrata End-to-End. Le chiavi vengono negoziate con ECDH P-256 direttamente nel browser.
+          </p>
+          <div class="mt-6 flex flex-wrap justify-center gap-2 text-xs font-mono text-zinc-400">
+            <span class="px-3 py-1.5 rounded-full bg-slateDark border border-slateLight/40 flex items-center gap-1.5">
+              <i data-lucide="cpu" class="w-3.5 h-3.5 text-tealTech"></i> Solo RAM
+            </span>
+            <span class="px-3 py-1.5 rounded-full bg-slateDark border border-slateLight/40 flex items-center gap-1.5">
+              <i data-lucide="timer" class="w-3.5 h-3.5 text-tealTech"></i> Messaggi Effimeri
+            </span>
+            <span class="px-3 py-1.5 rounded-full bg-slateDark border border-slateLight/40 flex items-center gap-1.5">
+              <i data-lucide="eye-off" class="w-3.5 h-3.5 text-tealTech"></i> Modalità Stealth (ESC)
+            </span>
+          </div>
+        </div>
+
+        <!-- Active Chat Container -->
+        <div id="active-chat-container" class="hidden flex-1 flex flex-col h-full min-h-0">
+          <!-- Chat Header -->
+          <header class="px-4 py-3 bg-obsidian/95 border-b border-slateLight/30 flex items-center justify-between gap-3 shrink-0 backdrop-blur-md">
+            <div class="flex items-center gap-3 min-w-0">
+              <!-- Mobile Back Button -->
+              <button id="btn-mobile-back" class="md:hidden p-2 -ml-2 rounded-xl text-zinc-400 hover:text-white hover:bg-slateMid">
+                <i data-lucide="arrow-left" class="w-5 h-5"></i>
+              </button>
+              <div id="peer-avatar" class="w-10 h-10 rounded-xl bg-slateMid border border-slateLight/50 flex items-center justify-center font-mono font-bold text-tealSoft shrink-0">
+                ?
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h3 id="peer-name" class="font-semibold text-sm text-white truncate">@peer</h3>
+                  <span class="px-1.5 py-0.5 rounded-md bg-tealTech/10 border border-tealTech/30 text-[10px] font-mono text-tealTech flex items-center gap-1 shrink-0">
+                    <i data-lucide="lock" class="w-2.5 h-2.5"></i> E2EE
+                  </span>
+                </div>
+                <p id="peer-status" class="text-xs text-zinc-400 truncate">Offline</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <!-- Ephemeral Timer Indicator -->
+              <button id="btn-ephemeral-toggle" title="Messaggi a scomparsa"
+                class="px-2.5 py-1.5 rounded-xl bg-slateDark border border-slateLight/30 text-xs font-mono text-zinc-400 hover:text-tealTech hover:border-tealTech/40 transition flex items-center gap-1.5">
+                <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+                <span id="ephemeral-badge-text" class="hidden sm:inline">Off</span>
+              </button>
+              <!-- Search in Chat -->
+              <button id="btn-search-chat" title="Cerca nei messaggi"
+                class="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-slateMid transition">
+                <i data-lucide="search" class="w-4 h-4"></i>
+              </button>
+              <!-- Chat Info & Safety Number -->
+              <button id="btn-chat-info" title="Info Sicurezza & Codice E2EE"
+                class="p-2 rounded-xl text-zinc-400 hover:text-tealTech hover:bg-slateMid transition">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </header>
+
+          <!-- Search In-Chat Bar (Hidden by default) -->
+          <div id="in-chat-search-bar" class="hidden px-4 py-2 bg-slateDark border-b border-slateLight/30 flex items-center gap-2">
+            <i data-lucide="search" class="w-4 h-4 text-zinc-500"></i>
+            <input id="in-chat-search-input" type="text" placeholder="Cerca nei messaggi decifrati in RAM..."
+              class="flex-1 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none" />
+            <span id="in-chat-search-count" class="text-xs font-mono text-zinc-400"></span>
+            <button id="btn-close-chat-search" class="p-1 text-zinc-400 hover:text-white">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Messages Feed -->
+          <div id="messages-feed" class="flex-1 overflow-y-auto p-4 space-y-3 chat-bg">
+            <!-- Messages rendered here -->
+          </div>
+
+          <!-- Reply / Edit Preview Bar -->
+          <div id="reply-edit-bar" class="hidden px-4 py-2 bg-slateDark border-t border-slateLight/30 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0 border-l-2 border-tealTech pl-2.5">
+              <div class="min-w-0">
+                <div id="reply-edit-title" class="text-xs font-semibold text-tealTech">Risposta a @utente</div>
+                <div id="reply-edit-preview" class="text-xs text-zinc-400 truncate">Anteprima messaggio...</div>
+              </div>
+            </div>
+            <button id="btn-cancel-reply-edit" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-slateMid">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Message Composer -->
+          <footer class="p-3 bg-obsidian border-t border-slateLight/30 shrink-0">
+            <div id="blocked-banner" class="hidden text-center py-2 text-xs text-rose-400 font-medium">
+              Hai bloccato questo utente. Sbloccalo dalle info chat per inviare messaggi.
+            </div>
+            <form id="message-form" class="flex items-end gap-2">
+              <!-- File / Image Attachment -->
+              <input id="file-input" type="file" accept="image/*" class="hidden" />
+              <button type="button" id="btn-attach" title="Invia immagine cifrata E2EE"
+                class="p-2.5 rounded-xl bg-slateDark border border-slateLight/30 text-zinc-400 hover:text-tealTech hover:border-tealTech/40 transition shrink-0">
+                <i data-lucide="image" class="w-5 h-5"></i>
+              </button>
+
+              <!-- Voice Note Button -->
+              <button type="button" id="btn-voice" title="Registra nota vocale cifrata"
+                class="p-2.5 rounded-xl bg-slateDark border border-slateLight/30 text-zinc-400 hover:text-tealTech hover:border-tealTech/40 transition shrink-0">
+                <i data-lucide="mic" class="w-5 h-5"></i>
+              </button>
+
+              <!-- Text Input -->
+              <div class="flex-1 bg-slateDark border border-slateLight/40 rounded-2xl px-3.5 py-2 focus-within:border-tealTech transition flex items-center">
+                <textarea id="message-input" rows="1" placeholder="Scrivi un messaggio cifrato E2EE..."
+                  class="w-full bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none resize-none max-h-28 leading-relaxed"></textarea>
+              </div>
+
+              <!-- Send Button -->
+              <button type="submit" id="btn-send"
+                class="p-2.5 rounded-xl bg-tealTech hover:bg-tealSoft text-void font-semibold transition shadow-lg shadow-tealTech/20 shrink-0">
+                <i data-lucide="send" class="w-5 h-5"></i>
+              </button>
+            </form>
+          </footer>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT: FIREBASE + WEB CRYPTO E2EE + UI ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      setPersistence,
+      inMemoryPersistence,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signOut,
+      deleteUser
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc,
+      updateDoc,
+      deleteDoc,
+      collection,
+      query,
+      where,
+      onSnapshot,
+      getDocs
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ==================== 1. CONFIGURAZIONE FIREBASE (PER DEPLOY SU VERCEL / GITHUB) ====================
+    // Sostituisci i valori qui sotto con quelli della tua Console Firebase:
+    // Impostazioni Progetto -> Le tue app -> App Web -> firebaseConfig
+    const firebaseConfig = {
+
+  apiKey: "AIzaSyBybFjyBLdeTvZal7u3WiJOEICamq10NuU",
+
+  authDomain: "greenseachat.firebaseapp.com",
+
+  projectId: "greenseachat",
+
+  storageBucket: "greenseachat.firebasestorage.app",
+
+  messagingSenderId: "931379026005",
+
+  appId: "1:931379026005:web:6e55f81ee8bd937f7d5cdc"
+
+};
+
+
+    let app, auth, db;
+    let firebaseReady = false;
+
+    function isPlaceholderConfig() {
+      return !firebaseConfig.apiKey || firebaseConfig.apiKey.includes("INSERISCI_");
+    }
+
+    async function initFirebase() {
+      if (isPlaceholderConfig()) {
+        document.getElementById('firebase-config-warning').classList.remove('hidden');
+        lucide.createIcons();
+        return false;
+      }
+      try {
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // ZERO-STORAGE REALE: La sessione Firebase Auth vive SOLO in memoria RAM.
+        // Alla chiusura della scheda o al refresh, nessun token rimane sul dispositivo.
+        await setPersistence(auth, inMemoryPersistence);
+        firebaseReady = true;
+        return true;
+      } catch (err) {
+        console.error("Errore inizializzazione Firebase:", err);
+        showToast("Errore connessione sicura a Firebase. Verifica firebaseConfig.", "error");
+        return false;
+      }
+    }
+
+    // ==================== 2. STATO VOLATILE IN RAM (ZERO LOCAL STORAGE) ====================
+    const state = {
+      currentUser: null,          // { uid, email, username, publicKeyJwk, privacySettings, blockedUsers }
+      privateKey: null,           // CryptoKey (ECDH P-256) non-estratta, solo in RAM
+      allUsers: new Map(),        // uid -> userDoc
+      chats: new Map(),           // chatId -> chatDoc
+      messages: new Map(),        // chatId -> Array di messaggi decifrati in RAM
+      messageUnsubs: new Map(),   // chatId -> unsubscribe function per subcollection messages
+      sharedKeys: new Map(),      // peerUid -> CryptoKey (AES-GCM 256) solo in RAM
+      activeChatId: null,
+      replyTo: null,              // { id, senderName, text }
+      editingMsg: null,           // { id, text }
+      inChatSearchQuery: '',
+      unsubscribers: [],
+      typingTimeout: null,
+      inactivityTimer: null,
+      ephemeralInterval: null,
+      mediaRecorder: null,
+      audioChunks: [],
+      isRecording: false,
+      stealthActive: false,
+      stealthPin: '',             // PIN opzionale solo in RAM
+      privacySettings: {
+        privacyBlur: true,
+        hideReadReceipts: false,
+        hideOnlineStatus: false,
+        antiSelect: false,
+        autoLockMinutes: 0
+      }
+    };
+
+    // ==================== 3. WEB CRYPTO API (CRITTOGRAFIA E2EE REALE) ====================
+    const enc = new TextEncoder();
+    const dec = new TextDecoder();
+
+    function bufToBase64(buf) {
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function base64ToBuf(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    // Deriva chiave AES-GCM 256-bit dalla password tramite PBKDF2 (100.000 iterazioni)
+    async function deriveKeyFromPassword(password, saltBuf) {
+      const keyMaterial = await crypto.subtle.importKey(
+        'raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']
+      );
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: saltBuf, iterations: 100000, hash: 'SHA-256' },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    // Genera coppia di chiavi identità ECDH P-256
+    async function generateIdentityKeys() {
+      const keyPair = await crypto.subtle.generateKey(
+        { name: 'ECDH', namedCurve: 'P-256' },
+        true,
+        ['deriveKey', 'deriveBits']
+      );
+      const publicKeyJwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
+      const privateKeyJwk = await crypto.subtle.exportKey('jwk', keyPair.privateKey);
+      return { publicKeyJwk, privateKeyJwk };
+    }
+
+    // Cifra la chiave privata JWK con la password utente prima di salvarla su Firestore
+    async function encryptPrivateKey(privateKeyJwk, password) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const wrappingKey = await deriveKeyFromPassword(password, salt);
+      const encrypted = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        wrappingKey,
+        enc.encode(JSON.stringify(privateKeyJwk))
+      );
+      return {
+        encryptedPrivateKey: bufToBase64(encrypted),
+        salt: bufToBase64(salt),
+        iv: bufToBase64(iv)
+      };
+    }
+
+    // Decifra la chiave privata in RAM come CryptoKey non-estratta
+    async function decryptPrivateKey(encryptedB64, saltB64, ivB64, password) {
+      const salt = new Uint8Array(base64ToBuf(saltB64));
+      const iv = new Uint8Array(base64ToBuf(ivB64));
+      const wrappingKey = await deriveKeyFromPassword(password, salt);
+      const decryptedBuf = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv },
+        wrappingKey,
+        base64ToBuf(encryptedB64)
+      );
+      const jwk = JSON.parse(dec.decode(decryptedBuf));
+      return crypto.subtle.importKey(
+        'jwk', jwk,
+        { name: 'ECDH', namedCurve: 'P-256' },
+        false,
+        ['deriveKey']
+      );
+    }
+
+    // Deriva chiave condivisa AES-GCM 256-bit per chat 1-a-1
+    async function getSharedKey(peerUid) {
+      if (state.sharedKeys.has(peerUid)) return state.sharedKeys.get(peerUid);
+      const peer = state.allUsers.get(peerUid);
+      if (!peer || !peer.publicKeyJwk || !state.privateKey) return null;
+
+      const peerPubKey = await crypto.subtle.importKey(
+        'jwk', peer.publicKeyJwk,
+        { name: 'ECDH', namedCurve: 'P-256' },
+        false,
+        []
+      );
+      const sharedKey = await crypto.subtle.deriveKey(
+        { name: 'ECDH', public: peerPubKey },
+        state.privateKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+      state.sharedKeys.set(peerUid, sharedKey);
+      return sharedKey;
+    }
+
+    // Cifra payload messaggio (AES-GCM 256)
+    async function encryptPayload(sharedKey, plaintext) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encrypted = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        sharedKey,
+        enc.encode(plaintext)
+      );
+      return { ciphertext: bufToBase64(encrypted), iv: bufToBase64(iv) };
+    }
+
+    // Decifra payload messaggio (AES-GCM 256)
+    async function decryptPayload(sharedKey, ciphertextB64, ivB64) {
+      try {
+        const iv = new Uint8Array(base64ToBuf(ivB64));
+        const decrypted = await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv },
+          sharedKey,
+          base64ToBuf(ciphertextB64)
+        );
+        return dec.decode(decrypted);
+      } catch (e) {
+        return "[Impossibile decifrare il messaggio]";
+      }
+    }
+
+    // Calcola Codice di Sicurezza SHA-256 verificabile tra i due utenti
+    async function computeSafetyNumber(jwkA, jwkB) {
+      const pair = [JSON.stringify(jwkA), JSON.stringify(jwkB)].sort().join('|');
+      const hashBuf = await crypto.subtle.digest('SHA-256', enc.encode(pair));
+      const hex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+      return hex.match(/.{1,4}/g).slice(0, 12).join(' ');
+    }
+
+    // ==================== 4. UI HELPERS: TOASTS & MODALS ====================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'border-tealTech/40 text-tealSoft bg-slateDark/95',
+        success: 'border-emerald-500/40 text-emerald-400 bg-slateDark/95',
+        error: 'border-rose-500/40 text-rose-400 bg-slateDark/95',
+        warn: 'border-amber-500/40 text-amber-400 bg-slateDark/95'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3400);
+    }
+
+    function openModal(html) {
+      const overlay = document.getElementById('modal-overlay');
+      const content = document.getElementById('modal-content');
+      content.innerHTML = html;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    document.getElementById('modal-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-overlay') closeModal();
+    });
+
+    // ==================== 5. AUTENTICAZIONE FIREBASE (EMAIL/PASSWORD + E2EE) ====================
+    const tabLogin = document.getElementById('tab-login');
+    const tabRegister = document.getElementById('tab-register');
+    const loginForm = document.getElementById('login-form');
+    const registerForm = document.getElementById('register-form');
+
+    tabLogin.addEventListener('click', () => {
+      tabLogin.className = "py-2 text-sm font-medium rounded-lg bg-slateMid text-tealTech shadow transition";
+      tabRegister.className = "py-2 text-sm font-medium rounded-lg text-zinc-400 hover:text-zinc-200 transition";
+      loginForm.classList.remove('hidden');
+      registerForm.classList.add('hidden');
+    });
+
+    tabRegister.addEventListener('click', () => {
+      tabRegister.className = "py-2 text-sm font-medium rounded-lg bg-slateMid text-tealTech shadow transition";
+      tabLogin.className = "py-2 text-sm font-medium rounded-lg text-zinc-400 hover:text-zinc-200 transition";
+      registerForm.classList.remove('hidden');
+      loginForm.classList.add('hidden');
+    });
+
+    // Indicatore forza password
+    document.getElementById('reg-password').addEventListener('input', (e) => {
+      const pw = e.target.value;
+      let score = 0;
+      if (pw.length >= 8) score++;
+      if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+      if (/[0-9]/.test(pw)) score++;
+      if (/[^A-Za-z0-9]/.test(pw)) score++;
+
+      const colors = ['bg-slateLight', 'bg-rose-500', 'bg-amber-500', 'bg-tealMid', 'bg-tealTech'];
+      const labels = ['Sicurezza password', 'Debole', 'Discreta', 'Buona', 'Eccellente (Crittografica)'];
+      for (let i = 1; i <= 4; i++) {
+        const bar = document.getElementById(`pw-bar-${i}`);
+        bar.className = `h-full w-1/4 transition-all duration-300 ${i <= score ? colors[score] : 'bg-slateLight'}`;
+      }
+      document.getElementById('pw-strength-text').textContent = labels[score];
+    });
+
+    // REGISTRAZIONE
+    registerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!firebaseReady) return showToast("Inserisci prima le chiavi Firebase in firebaseConfig.", "warn");
+
+      const email = document.getElementById('reg-email').value.trim().toLowerCase();
+      const username = document.getElementById('reg-username').value.trim();
+      const usernameLower = username.toLowerCase();
+      const password = document.getElementById('reg-password').value;
+
+      if (password.length < 8) return showToast("La password deve avere almeno 8 caratteri.", "error");
+
+      const btn = document.getElementById('reg-submit-btn');
+      btn.disabled = true;
+      btn.innerHTML = `<span class="animate-pulse">Creazione account & chiavi ECDH...</span>`;
+
+      try {
+        // 1. Crea utente su Firebase Auth
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        const uid = cred.user.uid;
+
+        // 2. Verifica unicità username su Firestore
+        const qUser = query(collection(db, 'users'), where('usernameLower', '==', usernameLower));
+        const existingSnap = await getDocs(qUser);
+        if (!existingSnap.empty) {
+          await deleteUser(cred.user);
+          showToast("Questo @username è già in uso. Scegline un altro.", "error");
+          return;
+        }
+
+        // 3. Genera chiavi ECDH P-256 e cifra la chiave privata con la password
+        const { publicKeyJwk, privateKeyJwk } = await generateIdentityKeys();
+        const encPriv = await encryptPrivateKey(privateKeyJwk, password);
+
+        const userDoc = {
+          uid,
+          username,
+          usernameLower,
+          email,
+          publicKeyJwk,
+          encryptedPrivateKey: encPriv.encryptedPrivateKey,
+          salt: encPriv.salt,
+          iv: encPriv.iv,
+          online: true,
+          lastSeen: Date.now(),
+          blockedUsers: [],
+          privacySettings: { ...state.privacySettings },
+          createdAt: Date.now()
+        };
+
+        // 4. Salva su Firestore: users/{uid}
+        await setDoc(doc(db, 'users', uid), userDoc);
+
+        // 5. Decifra la chiave privata in RAM
+        state.privateKey = await decryptPrivateKey(encPriv.encryptedPrivateKey, encPriv.salt, encPriv.iv, password);
+        state.currentUser = userDoc;
+        state.privacySettings = { ...userDoc.privacySettings };
+
+        showToast("Account creato e chiavi E2EE generate in RAM!", "success");
+        enterWorkspace();
+      } catch (err) {
+        console.error(err);
+        const msg = err.code === 'auth/email-already-in-use'
+          ? "Questa email è già registrata."
+          : "Errore registrazione: " + (err.message || err.code);
+        showToast(msg, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<span>Genera Chiavi E2EE & Crea Account</span><i data-lucide="cpu" class="w-4 h-4"></i>`;
+        lucide.createIcons();
+      }
+    });
+
+    // LOGIN
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!firebaseReady) return showToast("Inserisci prima le chiavi Firebase in firebaseConfig.", "warn");
+
+      const email = document.getElementById('login-email').value.trim().toLowerCase();
+      const password = document.getElementById('login-password').value;
+
+      const btn = document.getElementById('login-submit-btn');
+      btn.disabled = true;
+      btn.innerHTML = `<span class="animate-pulse">Autenticazione & decifratura chiavi...</span>`;
+
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        const uid = cred.user.uid;
+
+        const userSnap = await getDoc(doc(db, 'users', uid));
+        if (!userSnap.exists()) {
+          showToast("Profilo crittografico non trovato su Firestore.", "error");
+          await signOut(auth);
+          return;
+        }
+
+        const userData = userSnap.data();
+
+        // Decifra la chiave privata in RAM usando la password
+        state.privateKey = await decryptPrivateKey(
+          userData.encryptedPrivateKey,
+          userData.salt,
+          userData.iv,
+          password
+        );
+        state.currentUser = userData;
+        state.privacySettings = { ...state.privacySettings, ...(userData.privacySettings || {}) };
+
+        if (!state.privacySettings.hideOnlineStatus) {
+          await updateDoc(doc(db, 'users', uid), { online: true, lastSeen: Date.now() });
+        }
+
+        showToast(`Bentornato @${userData.username}`, "success");
+        enterWorkspace();
+      } catch (err) {
+        console.error(err);
+        showToast("Credenziali errate o impossibile decifrare la chiave privata.", "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<span>Sblocca Sessione Cifrata</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+        lucide.createIcons();
+      }
+    });
+
+    // ==================== 6. WORKSPACE & LISTENER FIRESTORE IN TEMPO REALE ====================
+    function enterWorkspace() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('main-workspace').classList.remove('hidden');
+      document.getElementById('my-username-display').textContent = `@${state.currentUser.username}`;
+      document.getElementById('my-avatar').textContent = state.currentUser.username.slice(0, 2).toUpperCase();
+
+      applyPrivacyPreferences();
+      startRealtimeListeners();
+      startEphemeralSweeper();
+      resetInactivityTimer();
+      lucide.createIcons();
+    }
+
+    function startRealtimeListeners() {
+      const myUid = state.currentUser.uid;
+
+      // 1. Listener collezione users
+      const unsubUsers = onSnapshot(collection(db, 'users'), (snap) => {
+        state.allUsers.clear();
+        snap.forEach(d => {
+          const u = d.data();
+          state.allUsers.set(u.uid, u);
+          if (state.currentUser && u.uid === myUid) state.currentUser = u;
+        });
+        renderChatList();
+        if (state.activeChatId) updateChatHeader();
+      }, (err) => console.error("Users snapshot error:", err));
+
+      // 2. Listener collezione chats dove partecipa l'utente
+      const qChats = query(collection(db, 'chats'), where('participants', 'array-contains', myUid));
+      const unsubChats = onSnapshot(qChats, (snap) => {
+        const activeIds = new Set();
+        snap.forEach(d => {
+          const c = { id: d.id, ...d.data() };
+          state.chats.set(c.id, c);
+          activeIds.add(c.id);
+          // Avvia listener messaggi per ogni chat
+          if (!state.messageUnsubs.has(c.id)) {
+            subscribeToChatMessages(c);
+          }
+        });
+
+        // Rimuovi chat eliminate
+        for (const oldId of Array.from(state.chats.keys())) {
+          if (!activeIds.has(oldId)) {
+            state.chats.delete(oldId);
+            state.messages.delete(oldId);
+            if (state.messageUnsubs.has(oldId)) {
+              state.messageUnsubs.get(oldId)();
+              state.messageUnsubs.delete(oldId);
+            }
+          }
+        }
+
+        if (state.activeChatId && !state.chats.has(state.activeChatId)) {
+          state.activeChatId = null;
+          document.getElementById('active-chat-container').classList.add('hidden');
+          document.getElementById('no-chat-selected').classList.remove('hidden');
+        }
+        renderChatList();
+        if (state.activeChatId) updateChatHeader();
+      }, (err) => console.error("Chats snapshot error:", err));
+
+      state.unsubscribers.push(unsubUsers, unsubChats);
+    }
+
+    function subscribeToChatMessages(chat) {
+      const myUid = state.currentUser.uid;
+      const peerUid = chat.participants.find(id => id !== myUid);
+
+      const unsub = onSnapshot(collection(db, 'chats', chat.id, 'messages'), async (snap) => {
+        const sharedKey = await getSharedKey(peerUid);
+        const decryptedList = [];
+
+        for (const d of snap.docs) {
+          const msg = { id: d.id, ...d.data() };
+          if (msg.expiresAt && Date.now() > msg.expiresAt) continue;
+
+          let decryptedText = "";
+          if (msg.deletedForAll) {
+            decryptedText = "🚫 Questo messaggio è stato eliminato";
+          } else if (sharedKey && msg.ciphertext && msg.iv) {
+            decryptedText = await decryptPayload(sharedKey, msg.ciphertext, msg.iv);
+          }
+
+          let decryptedReply = null;
+          if (msg.replyTo && sharedKey && msg.replyTo.ciphertext && msg.replyTo.iv) {
+            const rText = await decryptPayload(sharedKey, msg.replyTo.ciphertext, msg.replyTo.iv);
+            decryptedReply = { id: msg.replyTo.id, senderName: msg.replyTo.senderName, text: rText };
+          }
+
+          decryptedList.push({ ...msg, text: decryptedText, decryptedReply });
+        }
+
+        decryptedList.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        state.messages.set(chat.id, decryptedList);
+
+        renderChatList();
+        if (state.activeChatId === chat.id) {
+          renderMessages();
+          markMessagesAsRead(chat.id);
+        }
+      }, (err) => console.error("Messages snapshot error:", err));
+
+      state.messageUnsubs.set(chat.id, unsub);
+    }
+
+    // ==================== 7. RICERCA UTENTI & NUOVA CHAT ====================
+    const searchInput = document.getElementById('user-search-input');
+    const searchResults = document.getElementById('user-search-results');
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase().replace(/^@/, '');
+      if (!q) {
+        searchResults.classList.add('hidden');
+        searchResults.innerHTML = '';
+        return;
+      }
+
+      const matches = [];
+      state.allUsers.forEach(u => {
+        if (u.uid !== state.currentUser.uid && (u.usernameLower || '').includes(q)) {
+          matches.push(u);
+        }
+      });
+
+      searchResults.classList.remove('hidden');
+      if (matches.length === 0) {
+        searchResults.innerHTML = `<div class="p-3 text-xs text-zinc-500 text-center">Nessun utente trovato</div>`;
+        return;
+      }
+
+      searchResults.innerHTML = matches.map(u => `
+        <button data-uid="${u.uid}" class="start-chat-btn w-full p-3 flex items-center justify-between hover:bg-slateMid/70 transition text-left">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-slateMid border border-tealTech/30 flex items-center justify-center text-xs font-mono font-bold text-tealTech">
+              ${u.username.slice(0, 2).toUpperCase()}
+            </div>
+            <div>
+              <div class="text-sm font-medium text-white">@${escapeHtml(u.username)}</div>
+              <div class="text-[10px] font-mono text-zinc-400">Chiave ECDH P-256 verificata</div>
+            </div>
+          </div>
+          <span class="text-xs text-tealTech font-medium">Chatta</span>
+        </button>
+      `).join('');
+
+      searchResults.querySelectorAll('.start-chat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          startOrOpenChat(btn.dataset.uid);
+          searchInput.value = '';
+          searchResults.classList.add('hidden');
+        });
+      });
+    });
+
+    async function startOrOpenChat(peerUid) {
+      const ids = [state.currentUser.uid, peerUid].sort();
+      const chatId = `chat_${ids[0]}_${ids[1]}`;
+
+      if (!state.chats.has(chatId)) {
+        const peer = state.allUsers.get(peerUid);
+        const newChat = {
+          participants: ids,
+          ephemeralSeconds: 0,
+          typing: { [ids[0]]: false, [ids[1]]: false },
+          updatedAt: Date.now()
+        };
+        await setDoc(doc(db, 'chats', chatId), newChat);
+        state.chats.set(chatId, { id: chatId, ...newChat });
+        showToast(`Canale E2EE aperto con @${peer?.username || 'utente'}`, "success");
+      }
+
+      openChat(chatId);
+    }
+
+    // ==================== 8. RENDERING LISTA CHAT & CONVERSAZIONE ====================
+    function renderChatList() {
+      const listEl = document.getElementById('chat-list');
+      const chatsArr = Array.from(state.chats.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+      if (chatsArr.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-6 text-center text-xs text-zinc-500">
+            Nessuna chat attiva.<br/>Cerca uno @username in alto per iniziare.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = chatsArr.map(chat => {
+        const peerUid = chat.participants.find(id => id !== state.currentUser.uid);
+        const peer = state.allUsers.get(peerUid) || { username: 'Utente Eliminato', online: false };
+        const msgs = state.messages.get(chat.id) || [];
+        const lastMsg = msgs[msgs.length - 1];
+        const unreadCount = msgs.filter(m => m.senderId !== state.currentUser.uid && !(m.readBy || []).includes(state.currentUser.uid)).length;
+        const isActive = state.activeChatId === chat.id;
+
+        let preview = "Canale E2EE pronto";
+        if (lastMsg) {
+          if (lastMsg.deletedForAll) preview = "🚫 Messaggio eliminato";
+          else if (lastMsg.type === 'image') preview = "📷 Immagine cifrata";
+          else if (lastMsg.type === 'audio') preview = "🎤 Nota vocale cifrata";
+          else preview = lastMsg.text;
+        }
+
+        const timeStr = lastMsg ? formatTime(lastMsg.createdAt) : '';
+        const isOnline = peer.online && !(peer.privacySettings?.hideOnlineStatus);
+
+        return `
+          <button data-chatid="${chat.id}" class="chat-item w-full p-3 rounded-2xl flex items-center gap-3 transition text-left ${isActive ? 'bg-slateMid/90 border border-tealTech/30' : 'hover:bg-slateDark/80 border border-transparent'}">
+            <div class="relative shrink-0">
+              <div class="w-11 h-11 rounded-xl bg-slateDark border border-slateLight/40 flex items-center justify-center font-mono font-bold text-sm text-tealSoft">
+                ${peer.username.slice(0, 2).toUpperCase()}
+              </div>
+              ${isOnline ? '<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-tealTech border-2 border-obsidian"></span>' : ''}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-sm text-white truncate">@${escapeHtml(peer.username)}</span>
+                <span class="text-[10px] font-mono text-zinc-500 shrink-0">${timeStr}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 mt-0.5">
+                <span class="text-xs text-zinc-400 truncate">${escapeHtml(preview)}</span>
+                ${unreadCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-tealTech text-void font-bold text-[10px] shrink-0">${unreadCount}</span>` : ''}
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.chat-item').forEach(btn => {
+        btn.addEventListener('click', () => openChat(btn.dataset.chatid));
+      });
+    }
+
+    function openChat(chatId) {
+      state.activeChatId = chatId;
+      state.replyTo = null;
+      state.editingMsg = null;
+      updateReplyEditBar();
+
+      document.getElementById('no-chat-selected').classList.add('hidden');
+      document.getElementById('active-chat-container').classList.remove('hidden');
+
+      if (window.innerWidth < 768) {
+        document.getElementById('sidebar-panel').classList.add('hidden');
+        document.getElementById('chat-panel').classList.remove('hidden');
+        document.getElementById('chat-panel').classList.add('flex');
+      }
+
+      updateChatHeader();
+      renderChatList();
+      renderMessages();
+      markMessagesAsRead(chatId);
+    }
+
+    document.getElementById('btn-mobile-back').addEventListener('click', () => {
+      document.getElementById('sidebar-panel').classList.remove('hidden');
+      document.getElementById('chat-panel').classList.add('hidden');
+      document.getElementById('chat-panel').classList.remove('flex');
+      state.activeChatId = null;
+      renderChatList();
+    });
+
+    function updateChatHeader() {
+      const chat = state.chats.get(state.activeChatId);
+      if (!chat) return;
+      const peerUid = chat.participants.find(id => id !== state.currentUser.uid);
+      const peer = state.allUsers.get(peerUid) || { username: 'Utente', online: false };
+
+      document.getElementById('peer-avatar').textContent = peer.username.slice(0, 2).toUpperCase();
+      document.getElementById('peer-name').textContent = `@${peer.username}`;
+
+      const isTyping = !!(chat.typing && chat.typing[peerUid]);
+      const statusEl = document.getElementById('peer-status');
+
+      if (isTyping) {
+        statusEl.innerHTML = `<span class="text-tealTech font-medium animate-pulse">sta scrivendo...</span>`;
+      } else if (peer.privacySettings?.hideOnlineStatus) {
+        statusEl.textContent = "Stato nascosto";
+      } else if (peer.online) {
+        statusEl.innerHTML = `<span class="text-tealSoft">Online</span>`;
+      } else {
+        statusEl.textContent = peer.lastSeen ? `Ultimo accesso ${formatTime(peer.lastSeen)}` : "Offline";
+      }
+
+      const timerLabels = { 0: 'Off', 10: '10s', 60: '1m', 3600: '1h', 86400: '24h' };
+      const tVal = chat.ephemeralSeconds || 0;
+      document.getElementById('ephemeral-badge-text').textContent = timerLabels[tVal] || `${tVal}s`;
+
+      const isBlocked = (state.currentUser.blockedUsers || []).includes(peerUid);
+      document.getElementById('blocked-banner').classList.toggle('hidden', !isBlocked);
+      document.getElementById('message-form').classList.toggle('hidden', isBlocked);
+    }
+
+    function renderMessages() {
+      const feed = document.getElementById('messages-feed');
+      const allMsgs = state.messages.get(state.activeChatId) || [];
+      const q = state.inChatSearchQuery.trim().toLowerCase();
+
+      const filtered = q ? allMsgs.filter(m => m.type === 'text' && m.text.toLowerCase().includes(q)) : allMsgs;
+      if (q) {
+        document.getElementById('in-chat-search-count').textContent = `${filtered.length} trovati`;
+      }
+
+      if (filtered.length === 0) {
+        feed.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center p-6">
+            <div class="px-4 py-2 rounded-2xl bg-slateDark/80 border border-tealTech/20 text-xs text-zinc-400 max-w-sm">
+              <span class="text-tealTech font-mono font-semibold">🔒 End-to-End Encrypted</span><br/>
+              I messaggi sono cifrati con AES-GCM 256-bit prima di essere inviati a Firestore.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      feed.innerHTML = filtered.map(msg => {
+        const isMe = msg.senderId === state.currentUser.uid;
+        const isRead = (msg.readBy || []).length > 1;
+        const timeStr = formatTime(msg.createdAt);
+
+        let expBadge = '';
+        if (msg.expiresAt) {
+          const rem = Math.max(0, Math.ceil((msg.expiresAt - Date.now()) / 1000));
+          expBadge = `<span class="text-[10px] font-mono text-amber-400 ml-1" title="Auto-distruzione">⏳${rem}s</span>`;
+        }
+
+        let bodyHtml = '';
+        if (msg.deletedForAll) {
+          bodyHtml = `<p class="text-xs italic opacity-70">${escapeHtml(msg.text)}</p>`;
+        } else if (msg.type === 'image') {
+          bodyHtml = `<img src="${msg.text}" alt="Immagine cifrata" class="rounded-xl max-w-full max-h-64 object-cover cursor-pointer border border-white/10" onclick="window.openImagePreview(this.src)" />`;
+        } else if (msg.type === 'audio') {
+          bodyHtml = `<audio controls src="${msg.text}" class="h-9 max-w-[220px]"></audio>`;
+        } else {
+          bodyHtml = `<p class="text-sm whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(msg.text)}</p>`;
+        }
+
+        let replyHtml = '';
+        if (msg.decryptedReply && !msg.deletedForAll) {
+          replyHtml = `
+            <div class="mb-1.5 px-2.5 py-1.5 rounded-lg bg-black/25 border-l-2 ${isMe ? 'border-void/60' : 'border-tealTech'} text-xs">
+              <div class="font-semibold opacity-90">${escapeHtml(msg.decryptedReply.senderName)}</div>
+              <div class="opacity-75 truncate">${escapeHtml(msg.decryptedReply.text)}</div>
+            </div>
+          `;
+        }
+
+        let reactionsHtml = '';
+        if (msg.reactions && Object.keys(msg.reactions).length > 0 && !msg.deletedForAll) {
+          const pills = Object.entries(msg.reactions)
+            .filter(([, users]) => users.length > 0)
+            .map(([emoji, users]) => `
+              <button onclick="window.toggleReaction('${msg.id}', '${emoji}')" class="px-1.5 py-0.5 rounded-full bg-slateMid border border-slateLight/40 text-xs flex items-center gap-1 hover:border-tealTech">
+                <span>${emoji}</span><span class="text-[10px] font-mono text-zinc-300">${users.length}</span>
+              </button>
+            `).join('');
+          if (pills) reactionsHtml = `<div class="flex flex-wrap gap-1 mt-1 ${isMe ? 'justify-end' : 'justify-start'}">${pills}</div>`;
+        }
+
+        const actionsHtml = !msg.deletedForAll ? `
+          <div class="opacity-0 group-hover:opacity-100 transition flex items-center gap-0.5 bg-slateDark border border-slateLight/40 rounded-lg p-0.5 shadow-lg self-center shrink-0">
+            <button onclick="window.startReply('${msg.id}')" title="Rispondi" class="p-1 text-zinc-400 hover:text-tealTech"><i data-lucide="reply" class="w-3.5 h-3.5"></i></button>
+            <button onclick="window.toggleReaction('${msg.id}', '👍')" title="Reagisci" class="p-1 text-xs hover:scale-110 transition">👍</button>
+            <button onclick="window.toggleReaction('${msg.id}', '❤️')" title="Reagisci" class="p-1 text-xs hover:scale-110 transition">❤️</button>
+            <button onclick="window.toggleReaction('${msg.id}', '🔥')" title="Reagisci" class="p-1 text-xs hover:scale-110 transition">🔥</button>
+            ${isMe && msg.type === 'text' ? `<button onclick="window.startEdit('${msg.id}')" title="Modifica" class="p-1 text-zinc-400 hover:text-white"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>` : ''}
+            ${isMe ? `<button onclick="window.deleteMessageForAll('${msg.id}')" title="Elimina per tutti" class="p-1 text-zinc-400 hover:text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+          </div>
+        ` : '';
+
+        return `
+          <div class="group flex items-end gap-2 msg-animate ${isMe ? 'justify-end' : 'justify-start'}">
+            ${isMe ? actionsHtml : ''}
+            <div class="max-w-[82%] sm:max-w-[70%] flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+              <div class="px-3.5 py-2.5 rounded-2xl shadow-md ${isMe ? 'bg-tealTech text-void rounded-br-sm' : 'bg-slateDark border border-slateLight/40 text-zinc-100 rounded-bl-sm'}">
+                ${replyHtml}
+                ${bodyHtml}
+                <div class="flex items-center justify-end gap-1 mt-1 text-[10px] font-mono ${isMe ? 'text-void/70' : 'text-zinc-400'}">
+                  ${msg.edited ? '<span>modificato</span>' : ''}
+                  <span>${timeStr}</span>
+                  ${expBadge}
+                  ${isMe ? `<span class="${isRead ? 'text-void font-bold' : 'opacity-60'}">${isRead ? '✓✓' : '✓'}</span>` : ''}
+                </div>
+              </div>
+              ${reactionsHtml}
+            </div>
+            ${!isMe ? actionsHtml : ''}
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    // ==================== 9. INVIO, RISPOSTA, MODIFICA, REAZIONI, MEDIA CIFRATI ====================
+    const msgForm = document.getElementById('message-form');
+    const msgInput = document.getElementById('message-input');
+
+    msgInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        msgForm.dispatchEvent(new Event('submit'));
+      }
+    });
+
+    // Indicatore "sta scrivendo..." (booleano su chats/{chatId})
+    msgInput.addEventListener('input', () => {
+      if (!state.activeChatId) return;
+      const myUid = state.currentUser.uid;
+      updateDoc(doc(db, 'chats', state.activeChatId), { [`typing.${myUid}`]: true }).catch(() => {});
+      clearTimeout(state.typingTimeout);
+      state.typingTimeout = setTimeout(() => {
+        if (state.activeChatId) {
+          updateDoc(doc(db, 'chats', state.activeChatId), { [`typing.${myUid}`]: false }).catch(() => {});
+        }
+      }, 2500);
+    });
+
+    msgForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = msgInput.value.trim();
+      if (!text || !state.activeChatId) return;
+
+      msgInput.value = '';
+      if (state.editingMsg) {
+        await submitEditMessage(state.editingMsg.id, text);
+        state.editingMsg = null;
+        updateReplyEditBar();
+        return;
+      }
+
+      await sendEncryptedMessage(text, 'text');
+    });
+
+    async function sendEncryptedMessage(payload, type = 'text') {
+      const chat = state.chats.get(state.activeChatId);
+      if (!chat) return;
+
+      // Controllo limite dimensione Firestore (1MB per documento)
+      if (payload.length > 700000) {
+        showToast("File troppo grande per il trasferimento E2EE diretto (max ~500KB).", "warn");
+        return;
+      }
+
+      const peerUid = chat.participants.find(id => id !== state.currentUser.uid);
+      const sharedKey = await getSharedKey(peerUid);
+      if (!sharedKey) return showToast("Chiave E2EE del destinatario non disponibile.", "error");
+
+      const { ciphertext, iv } = await encryptPayload(sharedKey, payload);
+
+      let replyObj = null;
+      if (state.replyTo) {
+        const encReply = await encryptPayload(sharedKey, state.replyTo.text.slice(0, 120));
+        replyObj = {
+          id: state.replyTo.id,
+          senderName: state.replyTo.senderName,
+          ciphertext: encReply.ciphertext,
+          iv: encReply.iv
+        };
+        state.replyTo = null;
+        updateReplyEditBar();
+      }
+
+      const timerSec = chat.ephemeralSeconds || 0;
+      const expiresAt = timerSec > 0 ? Date.now() + timerSec * 1000 : null;
+      const msgId = 'm_' + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+
+      const msgDoc = {
+        senderId: state.currentUser.uid,
+        ciphertext,
+        iv,
+        type,
+        createdAt: Date.now(),
+        readBy: [state.currentUser.uid],
+        replyTo: replyObj,
+        reactions: {},
+        edited: false,
+        deletedForAll: false,
+        expiresAt
+      };
+
+      await setDoc(doc(db, 'chats', chat.id, 'messages', msgId), msgDoc);
+      await updateDoc(doc(db, 'chats', chat.id), {
+        updatedAt: Date.now(),
+        [`typing.${state.currentUser.uid}`]: false
+      });
+    }
+
+    async function markMessagesAsRead(chatId) {
+      if (state.privacySettings.hideReadReceipts) return;
+      const myUid = state.currentUser.uid;
+      const msgs = state.messages.get(chatId) || [];
+      for (const m of msgs) {
+        if (m.senderId !== myUid && !(m.readBy || []).includes(myUid)) {
+          const updated = [...(m.readBy || []), myUid];
+          updateDoc(doc(db, 'chats', chatId, 'messages', m.id), { readBy: updated }).catch(() => {});
+        }
+      }
+    }
+
+    window.startReply = (msgId) => {
+      const msgs = state.messages.get(state.activeChatId) || [];
+      const m = msgs.find(x => x.id === msgId);
+      if (!m) return;
+      const sender = state.allUsers.get(m.senderId);
+      state.editingMsg = null;
+      state.replyTo = {
+        id: m.id,
+        senderName: sender ? `@${sender.username}` : 'Utente',
+        text: m.type === 'text' ? m.text : (m.type === 'image' ? '📷 Immagine' : '🎤 Nota vocale')
+      };
+      updateReplyEditBar();
+      msgInput.focus();
+    };
+
+    window.startEdit = (msgId) => {
+      const msgs = state.messages.get(state.activeChatId) || [];
+      const m = msgs.find(x => x.id === msgId);
+      if (!m) return;
+      state.replyTo = null;
+      state.editingMsg = { id: m.id, text: m.text };
+      msgInput.value = m.text;
+      updateReplyEditBar();
+      msgInput.focus();
+    };
+
+    async function submitEditMessage(msgId, newText) {
+      const chat = state.chats.get(state.activeChatId);
+      const peerUid = chat.participants.find(id => id !== state.currentUser.uid);
+      const sharedKey = await getSharedKey(peerUid);
+      const { ciphertext, iv } = await encryptPayload(sharedKey, newText);
+      await updateDoc(doc(db, 'chats', chat.id, 'messages', msgId), { ciphertext, iv, edited: true });
+    }
+
+    window.toggleReaction = async (msgId, emoji) => {
+      const msgs = state.messages.get(state.activeChatId) || [];
+      const m = msgs.find(x => x.id === msgId);
+      if (!m) return;
+      const reactions = { ...(m.reactions || {}) };
+      const list = reactions[emoji] ? [...reactions[emoji]] : [];
+      const idx = list.indexOf(state.currentUser.uid);
+      if (idx > -1) list.splice(idx, 1);
+      else list.push(state.currentUser.uid);
+      reactions[emoji] = list;
+      await updateDoc(doc(db, 'chats', state.activeChatId, 'messages', msgId), { reactions });
+    };
+
+    window.deleteMessageForAll = async (msgId) => {
+      await updateDoc(doc(db, 'chats', state.activeChatId, 'messages', msgId), {
+        deletedForAll: true,
+        ciphertext: '',
+        iv: '',
+        reactions: {}
+      });
+      showToast("Messaggio eliminato per tutti.", "info");
+    };
+
+    window.openImagePreview = (src) => {
+      openModal(`
+        <div class="p-3">
+          <img src="${src}" class="w-full max-h-[75vh] object-contain rounded-xl" />
+          <button onclick="document.getElementById('modal-overlay').click()" class="mt-3 w-full py-2 rounded-xl bg-slateMid text-sm text-white hover:bg-slateLight">Chiudi</button>
+        </div>
+      `);
+    };
+
+    function updateReplyEditBar() {
+      const bar = document.getElementById('reply-edit-bar');
+      if (state.replyTo) {
+        bar.classList.remove('hidden');
+        document.getElementById('reply-edit-title').textContent = `Risposta a ${state.replyTo.senderName}`;
+        document.getElementById('reply-edit-preview').textContent = state.replyTo.text;
+      } else if (state.editingMsg) {
+        bar.classList.remove('hidden');
+        document.getElementById('reply-edit-title').textContent = `Modifica messaggio`;
+        document.getElementById('reply-edit-preview').textContent = state.editingMsg.text;
+      } else {
+        bar.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('btn-cancel-reply-edit').addEventListener('click', () => {
+      state.replyTo = null;
+      state.editingMsg = null;
+      msgInput.value = '';
+      updateReplyEditBar();
+    });
+
+    // Immagine Cifrata E2EE (compressione client-side per rispettare il limite Firestore)
+    document.getElementById('btn-attach').addEventListener('click', () => document.getElementById('file-input').click());
+    document.getElementById('file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = async () => {
+          const canvas = document.createElement('canvas');
+          const maxDim = 760;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+          await sendEncryptedMessage(dataUrl, 'image');
+          showToast("Immagine cifrata E2EE inviata!", "success");
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+
+    // Nota Vocale Cifrata E2EE
+    const btnVoice = document.getElementById('btn-voice');
+    btnVoice.addEventListener('click', async () => {
+      if (state.isRecording) {
+        state.mediaRecorder.stop();
+        state.isRecording = false;
+        btnVoice.classList.remove('bg-rose-500/20', 'text-rose-400', 'border-rose-500/50');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.audioChunks = [];
+        state.mediaRecorder = new MediaRecorder(stream);
+        state.mediaRecorder.ondataavailable = (e) => state.audioChunks.push(e.data);
+        state.mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(state.audioChunks, { type: 'audio/webm' });
+          const reader = new FileReader();
+          reader.onloadend = async () => {
+            await sendEncryptedMessage(reader.result, 'audio');
+            showToast("Nota vocale cifrata E2EE inviata!", "success");
+          };
+          reader.readAsDataURL(blob);
+        };
+        state.mediaRecorder.start();
+        state.isRecording = true;
+        btnVoice.classList.add('bg-rose-500/20', 'text-rose-400', 'border-rose-500/50');
+        showToast("Registrazione vocale attiva... Clicca di nuovo per inviare.", "info");
+      } catch (err) {
+        showToast("Permesso microfono negato o non disponibile.", "error");
+      }
+    });
+
+    // ==================== 10. MESSAGGI EFFIMERI & RICERCA IN CHAT ====================
+    document.getElementById('btn-ephemeral-toggle').addEventListener('click', () => {
+      const chat = state.chats.get(state.activeChatId);
+      if (!chat) return;
+      const current = chat.ephemeralSeconds || 0;
+      const options = [
+        { val: 0, label: 'Disattivati' },
+        { val: 10, label: '10 secondi' },
+        { val: 60, label: '1 minuto' },
+        { val: 3600, label: '1 ora' },
+        { val: 86400, label: '24 ore' }
+      ];
+
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center gap-2.5 mb-3">
+            <i data-lucide="timer" class="w-5 h-5 text-tealTech"></i>
+            <h3 class="font-semibold text-white">Messaggi Effimeri</h3>
+          </div>
+          <p class="text-xs text-zinc-400 mb-4">I nuovi messaggi in questa chat si autodistruggeranno da Firestore e dalla RAM allo scadere del timer.</p>
+          <div class="space-y-2">
+            ${options.map(o => `
+              <button onclick="window.setEphemeralTimer(${o.val})" class="w-full p-3 rounded-xl border text-left text-sm flex items-center justify-between transition ${current === o.val ? 'bg-tealTech/15 border-tealTech text-tealSoft font-medium' : 'bg-slateMid/50 border-slateLight/30 text-zinc-300 hover:bg-slateMid'}">
+                <span>${o.label}</span>
+                ${current === o.val ? '<i data-lucide="check" class="w-4 h-4"></i>' : ''}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `);
+    });
+
+    window.setEphemeralTimer = async (seconds) => {
+      if (!state.activeChatId) return;
+      await updateDoc(doc(db, 'chats', state.activeChatId), { ephemeralSeconds: seconds });
+      closeModal();
+      showToast(seconds === 0 ? "Messaggi effimeri disattivati." : `Timer auto-distruzione impostato a ${seconds}s.`, "info");
+    };
+
+    function startEphemeralSweeper() {
+      clearInterval(state.ephemeralInterval);
+      state.ephemeralInterval = setInterval(async () => {
+        const now = Date.now();
+        let needsRender = false;
+        for (const [chatId, msgs] of state.messages.entries()) {
+          for (const m of msgs) {
+            if (m.expiresAt && now >= m.expiresAt) {
+              deleteDoc(doc(db, 'chats', chatId, 'messages', m.id)).catch(() => {});
+              needsRender = true;
+            }
+          }
+        }
+        if (needsRender && state.activeChatId) renderMessages();
+      }, 2000);
+    }
+
+    document.getElementById('btn-search-chat').addEventListener('click', () => {
+      document.getElementById('in-chat-search-bar').classList.toggle('hidden');
+      document.getElementById('in-chat-search-input').focus();
+    });
+    document.getElementById('btn-close-chat-search').addEventListener('click', () => {
+      state.inChatSearchQuery = '';
+      document.getElementById('in-chat-search-input').value = '';
+      document.getElementById('in-chat-search-count').textContent = '';
+      document.getElementById('in-chat-search-bar').classList.add('hidden');
+      renderMessages();
+    });
+    document.getElementById('in-chat-search-input').addEventListener('input', (e) => {
+      state.inChatSearchQuery = e.target.value;
+      renderMessages();
+    });
+
+    // ==================== 11. INFO CHAT & CODICE DI SICUREZZA SHA-256 ====================
+    document.getElementById('btn-chat-info').addEventListener('click', async () => {
+      const chat = state.chats.get(state.activeChatId);
+      if (!chat) return;
+      const peerUid = chat.participants.find(id => id !== state.currentUser.uid);
+      const peer = state.allUsers.get(peerUid);
+      if (!peer) return;
+
+      const safetyNum = await computeSafetyNumber(state.currentUser.publicKeyJwk, peer.publicKeyJwk);
+      const isBlocked = (state.currentUser.blockedUsers || []).includes(peerUid);
+
+      openModal(`
+        <div class="p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-semibold text-white flex items-center gap-2">
+              <i data-lucide="shield-check" class="w-5 h-5 text-tealTech"></i> Sicurezza Chat
+            </h3>
+            <button onclick="document.getElementById('modal-overlay').click()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="p-4 rounded-2xl bg-obsidian border border-tealTech/30 mb-4">
+            <div class="text-[11px] font-mono text-tealTech uppercase tracking-wider mb-2">Codice di Sicurezza (SHA-256)</div>
+            <div class="font-mono text-sm text-zinc-200 tracking-widest leading-relaxed break-all select-all">${safetyNum}</div>
+            <p class="text-[11px] text-zinc-500 mt-2">Confronta questo codice con @${escapeHtml(peer.username)} per verificare la crittografia End-to-End.</p>
+          </div>
+          <div class="space-y-2">
+            <button onclick="window.toggleBlockUser('${peerUid}')" class="w-full py-2.5 px-4 rounded-xl bg-slateMid hover:bg-slateLight text-sm font-medium ${isBlocked ? 'text-tealSoft' : 'text-amber-400'} transition flex items-center justify-center gap-2">
+              <i data-lucide="ban" class="w-4 h-4"></i>
+              <span>${isBlocked ? 'Sblocca Utente' : 'Blocca Utente'}</span>
+            </button>
+            <button onclick="window.deleteSingleChat('${chat.id}')" class="w-full py-2.5 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-sm font-medium text-rose-400 transition flex items-center justify-center gap-2">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <span>Elimina questa chat</span>
+            </button>
+          </div>
+        </div>
+      `);
+    });
+
+    window.toggleBlockUser = async (peerUid) => {
+      const blocked = [...(state.currentUser.blockedUsers || [])];
+      const idx = blocked.indexOf(peerUid);
+      if (idx > -1) blocked.splice(idx, 1);
+      else blocked.push(peerUid);
+      await updateDoc(doc(db, 'users', state.currentUser.uid), { blockedUsers: blocked });
+      closeModal();
+      showToast(idx > -1 ? "Utente sbloccato." : "Utente bloccato.", "info");
+    };
+
+    async function wipeChatOnFirestore(chatId) {
+      const msgSnap = await getDocs(collection(db, 'chats', chatId, 'messages'));
+      for (const d of msgSnap.docs) {
+        await deleteDoc(doc(db, 'chats', chatId, 'messages', d.id)).catch(() => {});
+      }
+      await deleteDoc(doc(db, 'chats', chatId)).catch(() => {});
+    }
+
+    window.deleteSingleChat = async (chatId) => {
+      await wipeChatOnFirestore(chatId);
+      closeModal();
+      showToast("Chat eliminata definitivamente.", "info");
+    };
+
+    // ==================== 12. IMPOSTAZIONI, PRIVACY & PANIC WIPE ====================
+    document.getElementById('btn-settings').addEventListener('click', openSettingsModal);
+
+    function openSettingsModal() {
+      const p = state.privacySettings;
+      openModal(`
+        <div class="p-5 max-h-[85vh] overflow-y-auto">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-semibold text-white flex items-center gap-2">
+              <i data-lucide="sliders" class="w-5 h-5 text-tealTech"></i> Impostazioni & Privacy
+            </h3>
+            <button onclick="document.getElementById('modal-overlay').click()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+
+          <div class="space-y-3 mb-5">
+            <label class="flex items-center justify-between p-3 rounded-xl bg-obsidian border border-slateLight/30 cursor-pointer">
+              <div>
+                <div class="text-sm font-medium text-white">Privacy Blur Automatico</div>
+                <div class="text-[11px] text-zinc-400">Sfoca lo schermo quando cambi scheda</div>
+              </div>
+              <input type="checkbox" ${p.privacyBlur ? 'checked' : ''} onchange="window.updatePrivacy('privacyBlur', this.checked)" class="accent-tealTech w-4 h-4" />
+            </label>
+
+            <label class="flex items-center justify-between p-3 rounded-xl bg-obsidian border border-slateLight/30 cursor-pointer">
+              <div>
+                <div class="text-sm font-medium text-white">Nascondi Conferme di Lettura</div>
+                <div class="text-[11px] text-zinc-400">Non inviare doppie spunte</div>
+              </div>
+              <input type="checkbox" ${p.hideReadReceipts ? 'checked' : ''} onchange="window.updatePrivacy('hideReadReceipts', this.checked)" class="accent-tealTech w-4 h-4" />
+            </label>
+
+            <label class="flex items-center justify-between p-3 rounded-xl bg-obsidian border border-slateLight/30 cursor-pointer">
+              <div>
+                <div class="text-sm font-medium text-white">Nascondi Stato Online / Ultimo Accesso</div>
+                <div class="text-[11px] text-zinc-400">Rimani invisibile agli altri utenti</div>
+              </div>
+              <input type="checkbox" ${p.hideOnlineStatus ? 'checked' : ''} onchange="window.updatePrivacy('hideOnlineStatus', this.checked)" class="accent-tealTech w-4 h-4" />
+            </label>
+
+            <label class="flex items-center justify-between p-3 rounded-xl bg-obsidian border border-slateLight/30 cursor-pointer">
+              <div>
+                <div class="text-sm font-medium text-white">Anti-Selezione & Blocca Tasto Destro</div>
+                <div class="text-[11px] text-zinc-400">Impedisce copia rapida e menu contestuale</div>
+              </div>
+              <input type="checkbox" ${p.antiSelect ? 'checked' : ''} onchange="window.updatePrivacy('antiSelect', this.checked)" class="accent-tealTech w-4 h-4" />
+            </label>
+
+            <div class="p-3 rounded-xl bg-obsidian border border-slateLight/30">
+              <div class="text-sm font-medium text-white mb-1">PIN Sblocco Calcolatrice Stealth (solo in RAM)</div>
+              <input type="password" maxlength="6" value="${escapeHtml(state.stealthPin)}" placeholder="Opzionale (es. 1337)"
+                oninput="window.setStealthPin(this.value)"
+                class="w-full mt-1 bg-slateDark border border-slateLight/40 rounded-lg px-3 py-1.5 text-sm font-mono text-tealSoft focus:outline-none focus:border-tealTech" />
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-rose-500/30 space-y-2.5">
+            <div class="text-xs font-mono text-rose-400 uppercase tracking-wider">Zona di Emergenza</div>
+            <button onclick="window.confirmDeleteAllChats()" class="w-full py-2.5 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 text-sm font-medium transition flex items-center justify-center gap-2">
+              <i data-lucide="eraser" class="w-4 h-4"></i>
+              <span>Elimina TUTTE le chat in un colpo solo</span>
+            </button>
+            <button onclick="window.confirmPanicWipe()" class="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold transition shadow-lg shadow-rose-600/20 flex items-center justify-center gap-2">
+              <i data-lucide="flame" class="w-4 h-4"></i>
+              <span>PANIC WIPE: Distruggi Account e Chat</span>
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    window.updatePrivacy = async (key, val) => {
+      state.privacySettings[key] = val;
+      applyPrivacyPreferences();
+      if (state.currentUser) {
+        await updateDoc(doc(db, 'users', state.currentUser.uid), {
+          privacySettings: state.privacySettings,
+          online: !state.privacySettings.hideOnlineStatus
+        }).catch(() => {});
+      }
+    };
+
+    window.setStealthPin = (val) => {
+      state.stealthPin = val.replace(/[^0-9]/g, '');
+      document.getElementById('stealth-pin-hint').classList.toggle('hidden', !state.stealthPin);
+    };
+
+    function applyPrivacyPreferences() {
+      document.body.classList.toggle('no-select-mode', !!state.privacySettings.antiSelect);
+    }
+
+    document.addEventListener('contextmenu', (e) => {
+      if (state.privacySettings.antiSelect) e.preventDefault();
+    });
+
+    window.confirmDeleteAllChats = () => {
+      openModal(`
+        <div class="p-5 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="eraser" class="w-6 h-6"></i>
+          </div>
+          <h3 class="font-bold text-white mb-1">Eliminare tutte le chat?</h3>
+          <p class="text-xs text-zinc-400 mb-5">Tutte le conversazioni e i messaggi cifrati verranno rimossi da Firestore. Il tuo account rimarrà attivo.</p>
+          <div class="flex gap-2">
+            <button onclick="document.getElementById('modal-overlay').click()" class="flex-1 py-2.5 rounded-xl bg-slateMid text-sm text-zinc-300 hover:bg-slateLight">Annulla</button>
+            <button onclick="window.executeDeleteAllChats()" class="flex-1 py-2.5 rounded-xl bg-amber-500 text-void font-semibold text-sm hover:bg-amber-400">Elimina Tutto</button>
+          </div>
+        </div>
+      `);
+    };
+
+    window.executeDeleteAllChats = async () => {
+      closeModal();
+      for (const chatId of Array.from(state.chats.keys())) {
+        await wipeChatOnFirestore(chatId);
+      }
+      state.chats.clear();
+      state.messages.clear();
+      state.activeChatId = null;
+      document.getElementById('active-chat-container').classList.add('hidden');
+      document.getElementById('no-chat-selected').classList.remove('hidden');
+      renderChatList();
+      showToast("Tutte le chat sono state eliminate.", "success");
+    };
+
+    document.getElementById('btn-panic-quick').addEventListener('click', () => window.confirmPanicWipe());
+
+    window.confirmPanicWipe = () => {
+      openModal(`
+        <div class="p-5 text-center">
+          <div class="w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-rose-500 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="flame" class="w-7 h-7"></i>
+          </div>
+          <h3 class="font-bold text-white text-lg mb-1">PANIC WIPE TOTALE</h3>
+          <p class="text-xs text-zinc-400 mb-5">Azione irreversibile: elimina tutte le chat, i messaggi, il profilo su Firestore, l'account Firebase Auth e azzera la RAM.</p>
+          <div class="flex gap-2">
+            <button onclick="document.getElementById('modal-overlay').click()" class="flex-1 py-2.5 rounded-xl bg-slateMid text-sm text-zinc-300 hover:bg-slateLight">Annulla</button>
+            <button onclick="window.executePanicWipe()" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-500">DISTRUGGI TUTTO</button>
+          </div>
+        </div>
+      `);
+    };
+
+    window.executePanicWipe = async () => {
+      closeModal();
+      const myUid = state.currentUser.uid;
+      try {
+        for (const chatId of Array.from(state.chats.keys())) {
+          await wipeChatOnFirestore(chatId);
+        }
+        await deleteDoc(doc(db, 'users', myUid)).catch(() => {});
+        if (auth.currentUser) {
+          await deleteUser(auth.currentUser).catch(() => {});
+        }
+      } catch (e) { console.error(e); }
+
+      await logoutAndWipeRAM("Panic Wipe completato. Account e dati distrutti.");
+    };
+
+    document.getElementById('btn-logout').addEventListener('click', async () => {
+      if (state.currentUser) {
+        await updateDoc(doc(db, 'users', state.currentUser.uid), { online: false, lastSeen: Date.now() }).catch(() => {});
+      }
+      await logoutAndWipeRAM("Sessione terminata e memoria RAM azzerata.");
+    });
+
+    async function logoutAndWipeRAM(msg) {
+      state.unsubscribers.forEach(u => u());
+      state.unsubscribers = [];
+      state.messageUnsubs.forEach(u => u());
+      state.messageUnsubs.clear();
+      clearInterval(state.ephemeralInterval);
+
+      if (auth && auth.currentUser) {
+        await signOut(auth).catch(() => {});
+      }
+
+      state.currentUser = null;
+      state.privateKey = null;
+      state.allUsers.clear();
+      state.chats.clear();
+      state.messages.clear();
+      state.sharedKeys.clear();
+      state.activeChatId = null;
+
+      document.getElementById('main-workspace').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('login-form').reset();
+      document.getElementById('register-form').reset();
+      showToast(msg, "info");
+    }
+
+    // ==================== 13. PRIVACY BLUR & CALCOLATRICE STEALTH ====================
+    function triggerPrivacyBlur() {
+      if (state.currentUser && state.privacySettings.privacyBlur && !state.stealthActive) {
+        document.body.classList.add('privacy-blurred');
+        const ov = document.getElementById('privacy-blur-overlay');
+        ov.classList.remove('hidden');
+        ov.classList.add('flex');
+      }
+    }
+
+    function unblurScreen() {
+      document.body.classList.remove('privacy-blurred');
+      const ov = document.getElementById('privacy-blur-overlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    }
+
+    window.addEventListener('blur', triggerPrivacyBlur);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) triggerPrivacyBlur();
+    });
+    window.addEventListener('focus', unblurScreen);
+    document.getElementById('privacy-blur-overlay').addEventListener('click', unblurScreen);
+
+    function toggleStealth(forceState) {
+      if (!state.currentUser) return;
+      const next = typeof forceState === 'boolean' ? forceState : !state.stealthActive;
+      if (!next && state.stealthPin) {
+        showToast("Inserisci il PIN sulla calcolatrice e premi =", "warn");
+        return;
+      }
+      state.stealthActive = next;
+      const ov = document.getElementById('stealth-overlay');
+      if (next) {
+        ov.classList.remove('hidden');
+        ov.classList.add('flex');
+      } else {
+        ov.classList.add('hidden');
+        ov.classList.remove('flex');
+      }
+    }
+
+    document.getElementById('btn-stealth').addEventListener('click', () => toggleStealth(true));
+    document.getElementById('stealth-unlock-btn').addEventListener('click', () => toggleStealth(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.currentUser) toggleStealth();
+    });
+
+    let calcExpr = '';
+    window.calcInput = (val) => {
+      const disp = document.getElementById('calc-display');
+      const hist = document.getElementById('calc-history');
+      if (val === 'C') {
+        calcExpr = '';
+        disp.textContent = '0';
+        hist.textContent = '';
+        return;
+      }
+      if (val === '=') {
+        if (state.stealthPin && calcExpr === state.stealthPin) {
+          calcExpr = '';
+          disp.textContent = '0';
+          state.stealthActive = false;
+          document.getElementById('stealth-overlay').classList.add('hidden');
+          document.getElementById('stealth-overlay').classList.remove('flex');
+          return;
+        }
+        try {
+          const safe = calcExpr.replace(/[^0-9+\-*/().]/g, '');
+          const res = Function('"use strict";return (' + safe + ')')();
+          hist.textContent = calcExpr + ' =';
+          calcExpr = String(res);
+          disp.textContent = calcExpr;
+        } catch {
+          disp.textContent = 'Error';
+          calcExpr = '';
+        }
+        return;
+      }
+      calcExpr += val;
+      disp.textContent = calcExpr;
+    };
+
+    function resetInactivityTimer() {
+      clearTimeout(state.inactivityTimer);
+      if (state.privacySettings.autoLockMinutes > 0 && state.currentUser) {
+        state.inactivityTimer = setTimeout(() => toggleStealth(true), state.privacySettings.autoLockMinutes * 60000);
+      }
+    }
+    ['mousemove', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, resetInactivityTimer));
+
+    // ==================== 14. UTILS & AVVIO ====================
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function formatTime(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      return d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    window.addEventListener('load', async () => {
+      lucide.createIcons();
+      await initFirebase();
+    });
+  </script>
+</body>
+</html>
+```
